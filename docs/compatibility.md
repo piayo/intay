@@ -27,7 +27,7 @@
 | `to(other, true)` / `from(other)` | 2 | 対応 | 高 | Intl では表記が合わない（「4. 相対時間」） |
 | `dayjs.duration()` / `asHours()` | 1 | 対応 | 中 | 計画書の `as*` 一式と `humanize()` |
 | `dayjs.extend(plugin)` | 6 | 互換用に提供 | 高 | 「5. プラグイン」 |
-| `dayjs.locale()` | 2 | 対応 | 高 | `ja` / `en` のみ |
+| `dayjs.locale()` | 2 | 取得のみ | 高 | `ja` / `en` のみ。設定は `createIntay({ locale })`（ADR 0002） |
 | 型 `dayjs.Dayjs` / `dayjs.OpUnitType` | 多数 | 対応 | 高 | `import dayjs` で名前空間として使えるよう、関数と namespace を合成する |
 | `fromNow()` / `toNow()` | 0 | 対応 | 中 | `from` / `to` の派生 |
 | `toISOString()` / `unix()` | 0 | 対応 | 低 | |
@@ -75,7 +75,7 @@ Temporal は不正な値で例外を投げるので、生成の段階で捕ま�
 | 1 か月 | `1ヶ月` | `1 か月` |
 | 接尾辞なし（`to(x, true)`） | `3日` | 対応する出力がない |
 
-**Intl.RelativeTimeFormat では Day.js の表記を再現できない**（実測）。互換を優先するなら、ロケールごとに Day.js と同じ形の文字列表と、閾値（45 秒・45 分・22 時間・26 日・11 か月）を持つ必要がある。→ 確認事項 Q4。
+**Intl.RelativeTimeFormat では Day.js の表記を再現できない**（実測）。互換を優先するなら、ロケールごとに Day.js と同じ形の文字列表と、閾値（45 秒・45 分・22 時間・26 日・11 か月）を持つ必要がある。→ 文字列表を持つと決定（[ADR 0003](decisions/0003-relative-time-table.md)）。
 
 ## 5. プラグイン
 

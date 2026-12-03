@@ -28,7 +28,7 @@
 
 ```text
 src/
-├── index.ts          # default export（関数 + namespace）、型
+├── index.ts          # createIntay()、default export（関数 + namespace）、型
 ├── instance.ts       # Intay クラス: 取得・設定・算術・境界・比較・diff・変換
 ├── create.ts         # 入力 → ZonedDateTime | null
 ├── units.ts          # 単位名の正規化（'day' 'days' 'd' など）
@@ -51,6 +51,8 @@ src/
 - **比較**: 単位なしは `Instant` の比較、単位ありは `startOf(unit)` 同士の比較（Day.js と同じ定義）
 - **書式**: 書式文字列を一度だけ字句解析してトークン列にし、上限付きキャッシュ（LRU 100 件程度）に入れる
 - **ロケール表**: 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から一度だけ作る
+- **ロケール**: モジュール単位の可変状態を持たない。`createIntay({ locale })` で既定のロケールを決めた関数を作り、各インスタンスがロケールを持つ。`extend()` は提供せず、必要な機能は組み込む（[ADR 0002](decisions/0002-instance-scoped-locale.md)）
+- **相対時間**: Day.js と同じ文字列表と閾値を持つ（[ADR 0003](decisions/0003-relative-time-table.md)）
 - **型**: `dayjs.Dayjs` と `dayjs.OpUnitType` を使えるよう、`function dayjs()` と `namespace dayjs` を合成して default export する
 
 ## 4. 開発環境（Phase 1 の案）
@@ -58,21 +60,24 @@ src/
 | 用途 | 案 | 理由 |
 |---|---|---|
 | 言語 | TypeScript | |
+| Node.js | 26（`.nvmrc` で固定） | Temporal が使える最初の LTS 系。手元には nvm で導入済み（v26.14.0） |
 | ビルド | `tsc` のみ（または tsdown） | 依存ゼロのライブラリなのでバンドラーは不要 |
-| テスト | Vitest（Node.js 26）と Vitest Browser Mode（Playwright: Chromium / Firefox / WebKit） | 移行対象と同じ道具。WebKit は Safari が対応するまで失敗を「既知」として扱う |
+| テスト | Vitest（Node.js 26）と Vitest Browser Mode（Playwright: Chromium / Firefox / WebKit） | 移行対象と同じ道具。WebKit も対象として扱う（[ADR 0001](decisions/0001-assume-temporal-everywhere.md)） |
 | 比較テスト | `dayjs` を devDependencies に入れ、同じ入力で結果を比べる | |
 | Lint / Format | oxlint / oxfmt | 移行対象と揃える |
 | タイムゾーン固定 | `TZ=Asia/Tokyo` と、DST 検証用に `TZ=America/New_York` | |
 
-## 確認したいこと
+## 確認事項への回答（2026-12-03）
 
-実装の前に決めたい点。
+| # | 論点 | 回答 | 記録 |
+|---|---|---|---|
+| Q1 | 過去の判断との関係 | Safari も対応予定。Temporal は全対象ブラウザで使える前提で進める | [ADR 0001](decisions/0001-assume-temporal-everywhere.md) |
+| Q2 | 利用側アプリの調査 | リポジトリを用意してもらう。届いたら書式とメソッドを [compatibility.md](compatibility.md) に反映する | **未完了**（場所の連絡待ち） |
+| Q3 | グローバルな副作用 | グローバル状態にせず、インスタンス単位にする | [ADR 0002](decisions/0002-instance-scoped-locale.md)（`createIntay({ locale })` 案で合意） |
+| Q4 | 相対時間の表記 | (a) Day.js と同じ文字列表と閾値を持つ | [ADR 0003](decisions/0003-relative-time-table.md) |
+| Q5 | リポジトリ | GitHub にはまだ作らない。当面ローカルのみ。npm 公開も未定 | — |
+| Q6 | Node.js | nvm で Node.js 26 を導入（v26.14.0、Temporal 動作確認済み） | — |
 
-1. **過去の判断との関係**: 移行対象プロジェクトでは「Temporal が Baseline に入るまで Day.js を残す」と決めています。Intay の開発はその判断と別に進め、移行（Phase 8）は Safari の正式版が Temporal に対応してから、移行対象側で判断を更新して行う、という整理でよいですか。
-2. **利用側アプリの調査**: 利用側アプリ（ラッパーの直接 import 31 件、書式属性 116 件）のコードは手元にありません。実際の書式とメソッドを互換性一覧に反映するため、リポジトリを用意できますか。それとも計画書の初期トークン一式で進めますか。
-3. **グローバルな副作用**: Day.js のラッパーは import 時に `extend` と `locale('ja')` をグローバルに当てています。Intay でも `dayjs.locale('ja')` をグローバル状態として持つ方式でよいですか（推奨: はい。移行が import の差し替えだけで済みます）。
-4. **相対時間の表記**: Intl.RelativeTimeFormat では `3日前` が `3 日前` になり、`数秒` や接尾辞なしの形も作れません。次のどちらにしますか。
-   - (a) Day.js と同じ文字列表と閾値を持つ（推奨。表示が変わらない。表はロケールごとに 15 行ほど）
-   - (b) Intl に任せ、表記の変化を互換性の差として受け入れる
-5. **リポジトリ**: Intay は `~/github/intay` に置きました。GitHub にリポジトリを作りますか（公開範囲・作成先のアカウントも）。npm 公開の予定とパッケージ名（`intay` の空き状況）もあれば教えてください。
-6. **Node.js**: 手元は Node.js 24 で、Temporal がありません。開発用に Node.js 26 を入れてよいですか。
+## 残っている確認事項
+
+1. **利用側アプリのリポジトリ（Q2 の続き）**: 用意できたら、手元の場所を教えてください。
