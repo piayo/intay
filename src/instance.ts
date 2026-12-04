@@ -1,5 +1,111 @@
 import { DEFAULT_TEMPLATE, format } from "./format.js";
-import type { LocaleName } from "./types.js";
+import { fromEpochMilliseconds, orInvalid } from "./input.js";
+import type { LocaleName, OpUnitType, UnitType } from "./types.js";
+import { MILLISECONDS, normalizeUnit, type NormalizedUnit } from "./units.js";
+
+/** `get`・`set` で扱う欄。週はない。 */
+type Field = Exclude<NormalizedUnit, "week">;
+
+function fieldOf(unit: UnitType): Field {
+  const field = normalizeUnit(unit);
+  if (field === "week") throw new TypeError("intay: 単位 week は get・set では使えません");
+  return field;
+}
+
+function getField(zdt: Temporal.ZonedDateTime, field: Field): number {
+  switch (field) {
+    case "month":
+      return zdt.month - 1;
+    case "date":
+      return zdt.day;
+    case "day":
+      return zdt.dayOfWeek % 7;
+    default:
+      return zdt[field];
+  }
+}
+
+/**
+ * ローカルの日時を、`zdt` と同じタイムゾーンの日時にする（BHV-4）。
+ *
+ * 同じ日の中で時刻だけが変わるときは、今のオフセットがその時刻でも有効なら、それを保つ
+ * （重複する時刻の 2 回目にいれば、2 回目のまま）。日が変わるときは、`add` と同じ規則で決める。
+ */
+function resolve(
+  zdt: Temporal.ZonedDateTime,
+  plain: Temporal.PlainDateTime,
+): Temporal.ZonedDateTime {
+  if (!plain.toPlainDate().equals(zdt.toPlainDate())) return plain.toZonedDateTime(zdt.timeZoneId);
+  const { hour, minute, second, millisecond } = plain;
+  return zdt.with({ hour, minute, second, millisecond });
+}
+
+/**
+ * 欄を `value` にする（BHV-4）。
+ *
+ * - 範囲外の値は繰り上げ・繰り下げる
+ * - 月と年を変えたときは、日を月末に丸める
+ * - 小数は切り捨てる
+ */
+function setField(
+  zdt: Temporal.ZonedDateTime,
+  field: Field,
+  value: number,
+): Temporal.ZonedDateTime {
+  const plain = zdt.toPlainDateTime();
+  const integer = Math.trunc(value);
+  switch (field) {
+    case "year":
+      return resolve(zdt, plain.with({ year: integer }));
+    case "month":
+      return resolve(zdt, plain.add({ months: integer - (plain.month - 1) }));
+    case "date":
+      return resolve(zdt, plain.add({ days: integer - plain.day }));
+    case "day": {
+      // 曜日は、日に直してから切り捨てる
+      const day = Math.trunc(plain.day + value - (plain.dayOfWeek % 7));
+      return resolve(zdt, plain.add({ days: day - plain.day }));
+    }
+    case "hour":
+      return resolve(zdt, plain.add({ hours: integer - plain.hour }));
+    case "minute":
+      return resolve(zdt, plain.add({ minutes: integer - plain.minute }));
+    case "second":
+      return resolve(zdt, plain.add({ seconds: integer - plain.second }));
+    case "millisecond":
+      return resolve(zdt, plain.add({ milliseconds: integer - plain.millisecond }));
+  }
+}
+
+/**
+ * 量を足す（BHV-4）。
+ *
+ * - 年と月: 暦で足す。小数は 0 の方向へ切り捨てる
+ * - 週と日: 暦で足す。夏時間の日も 1 日は 1 日。小数は四捨五入する
+ * - 時以下: 経過時間で足す。ミリ秒より下は切り捨てる
+ */
+function add(
+  zdt: Temporal.ZonedDateTime,
+  amount: number,
+  unit: NormalizedUnit,
+): Temporal.ZonedDateTime {
+  switch (unit) {
+    case "year":
+      return zdt.add({ years: Math.trunc(amount) });
+    case "month":
+      return zdt.add({ months: Math.trunc(amount) });
+    case "week":
+      return zdt.add({ days: Math.round(amount * 7) });
+    case "day":
+    case "date":
+      return zdt.add({ days: Math.round(amount) });
+    default:
+      return fromEpochMilliseconds(
+        Math.trunc(zdt.epochMilliseconds + amount * MILLISECONDS[unit]),
+        zdt.timeZoneId,
+      );
+  }
+}
 
 /** 日時のインスタンス。Day.js と同じインターフェースを持ち、不変。 */
 export class Intay {
@@ -11,6 +117,26 @@ export class Intay {
   constructor(zdt: Temporal.ZonedDateTime | null, locale: LocaleName) {
     this.#zdt = zdt;
     this.#locale = locale;
+  }
+
+  /** 日時を変えた新しいインスタンスを作る。不正な日時はそのまま。表せない日時になったら不正な日時にする。 */
+  #map(fn: (zdt: Temporal.ZonedDateTime) => Temporal.ZonedDateTime | null): Intay {
+    const zdt = this.#zdt;
+    if (zdt === null) return this;
+    return new Intay(
+      orInvalid(() => fn(zdt)),
+      this.#locale,
+    );
+  }
+
+  #get(field: Field): number {
+    return this.#zdt === null ? Number.NaN : getField(this.#zdt, field);
+  }
+
+  #set(field: Field, value: number): Intay {
+    // NaN と Infinity は不正な日時にする
+    const number = Number(value);
+    return this.#map((zdt) => (Number.isFinite(number) ? setField(zdt, field, number) : null));
   }
 
   /** 正しい日時なら true。 */
@@ -42,6 +168,89 @@ export class Intay {
   /** `toISOString()` と同じ。不正な日時なら `null`。 */
   toJSON(): string | null {
     return this.#zdt === null ? null : this.toISOString();
+  }
+
+  /** 年。引数を渡すと、年を変えた新しいインスタンスを返す。 */
+  year(): number;
+  year(value: number): Intay;
+  year(value?: number): number | Intay {
+    return value === undefined ? this.#get("year") : this.#set("year", value);
+  }
+
+  /** 月。0 始まり（1 月が 0）。 */
+  month(): number;
+  month(value: number): Intay;
+  month(value?: number): number | Intay {
+    return value === undefined ? this.#get("month") : this.#set("month", value);
+  }
+
+  /** 日。 */
+  date(): number;
+  date(value: number): Intay;
+  date(value?: number): number | Intay {
+    return value === undefined ? this.#get("date") : this.#set("date", value);
+  }
+
+  /** 曜日。日曜が 0。設定すると、同じ週（日曜から土曜）のその曜日になる。 */
+  day(): number;
+  day(value: number): Intay;
+  day(value?: number): number | Intay {
+    return value === undefined ? this.#get("day") : this.#set("day", value);
+  }
+
+  /** 時。 */
+  hour(): number;
+  hour(value: number): Intay;
+  hour(value?: number): number | Intay {
+    return value === undefined ? this.#get("hour") : this.#set("hour", value);
+  }
+
+  /** 分。 */
+  minute(): number;
+  minute(value: number): Intay;
+  minute(value?: number): number | Intay {
+    return value === undefined ? this.#get("minute") : this.#set("minute", value);
+  }
+
+  /** 秒。 */
+  second(): number;
+  second(value: number): Intay;
+  second(value?: number): number | Intay {
+    return value === undefined ? this.#get("second") : this.#set("second", value);
+  }
+
+  /** ミリ秒。 */
+  millisecond(): number;
+  millisecond(value: number): Intay;
+  millisecond(value?: number): number | Intay {
+    return value === undefined ? this.#get("millisecond") : this.#set("millisecond", value);
+  }
+
+  /** 単位を名前で指定して取得する。`get("month")` は `month()` と同じ。 */
+  get(unit: UnitType): number {
+    return this.#get(fieldOf(unit));
+  }
+
+  /** 単位を名前で指定して設定する。`set("month", 0)` は `month(0)` と同じ。 */
+  set(unit: UnitType, value: number): Intay {
+    return this.#set(fieldOf(unit), value);
+  }
+
+  /** その月の日数。不正な日時なら `NaN`。 */
+  daysInMonth(): number {
+    return this.#zdt?.daysInMonth ?? Number.NaN;
+  }
+
+  /** 量を足した新しいインスタンスを返す。単位を省くとミリ秒。 */
+  add(value: number, unit?: OpUnitType): Intay {
+    const normalized = unit === undefined ? "millisecond" : normalizeUnit(unit);
+    const amount = Number(value);
+    return this.#map((zdt) => (Number.isFinite(amount) ? add(zdt, amount, normalized) : null));
+  }
+
+  /** 量を引いた新しいインスタンスを返す。単位を省くとミリ秒。 */
+  subtract(value: number, unit?: OpUnitType): Intay {
+    return this.add(-Number(value), unit);
   }
 
   /**

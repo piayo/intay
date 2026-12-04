@@ -106,8 +106,6 @@ intay("abc").isValid();                // false
 
 ## 4. 取得・設定
 
-**未実装**
-
 | メソッド | 値 |
 |---|---|
 | `year()` | 年 |
@@ -116,31 +114,43 @@ intay("abc").isValid();                // false
 | `day()` | 曜日。**日曜が 0** |
 | `hour()` `minute()` `second()` `millisecond()` | 時・分・秒・ミリ秒 |
 | `daysInMonth()` | その月の日数（取得だけ） |
+| `get(unit)` | 単位を名前で指定して取得する。`get("month")` は `month()` と同じ |
+| `set(unit, value)` | 単位を名前で指定して設定する。`set("month", 0)` は `month(0)` と同じ |
 
 - 引数なしで取得する。引数を渡すと、その値に設定した新しいインスタンスを返す
-- 範囲外の値は繰り上がる
+- 範囲外の値は、繰り上げ・繰り下げる
+- 月と年を変えたときは、日を月末に丸める
+- `day(n)` は、同じ週（日曜から土曜）のその曜日にする。`day(7)` は次の日曜
+- 小数は切り捨てる。`NaN` と `Infinity` は不正な日時になる
+- `get`・`set` の単位は [§14](#14-単位)。`date`（`D`）は日、`day`（`d`）は曜日。週は使えない
 
 ```ts
-intay("2026-12-04").month();                       // 11
+intay("2026-12-04").month();                        // 11
 intay("2026-12-04").month(12).format("YYYY-MM-DD"); // "2027-01-04"
 intay("2026-12-04").date(0).format("YYYY-MM-DD");   // "2026-11-30"
+intay("2026-01-31").month(1).format("YYYY-MM-DD");  // "2026-02-28"
+intay("2026-12-04").get("day");                     // 5
 intay("2024-02-10").daysInMonth();                  // 29
 ```
 
 ## 5. 算術
 
-**未実装**
+`add(n, unit?)` / `subtract(n, unit?)`。単位は [§14](#14-単位)。省くとミリ秒。
 
-`add(n, unit)` / `subtract(n, unit)`。単位は [§14](#14-単位)。
+| 単位 | 足し方 | 小数の量 |
+|---|---|---|
+| 年・月 | 暦で足す。月末は丸める | 0 の方向へ切り捨てる |
+| 週・日 | 暦で足す。夏時間の日も 1 日は 1 日 | 四捨五入する。週は 7 倍して日にしてから |
+| 時・分・秒・ミリ秒 | 経過時間で足す | そのまま足す。ミリ秒より下は切り捨てる |
 
-- 日以上の単位は、暦で足す。夏時間の日も 1 日は 1 日
-- 時以下の単位は、経過時間で足す
-- 月末は丸める
+- `date`（`D`）は `day` と同じ
+- `NaN` と `Infinity` を足すと、不正な日時になる
 
 ```ts
-intay("2026-01-31").add(1, "month").format("YYYY-MM-DD"); // "2026-02-28"
-intay("2024-02-29").add(1, "year").format("YYYY-MM-DD");  // "2025-02-28"
+intay("2026-01-31").add(1, "month").format("YYYY-MM-DD");   // "2026-02-28"
+intay("2024-02-29").add(1, "year").format("YYYY-MM-DD");    // "2025-02-28"
 intay("2026-12-04").subtract(90, "minute").format("HH:mm"); // "22:30"
+intay("2026-12-04").add(1.5, "day").format("YYYY-MM-DD");   // "2026-12-06"
 ```
 
 ## 6. 開始・終了
@@ -344,11 +354,16 @@ intay("2026-12-04").locale("en").format("dddd"); // "Friday"
 | `month` | `months` `M` |
 | `week` | `weeks` `w` |
 | `day` | `days` `d` |
-| `date` | `dates` `D`（`startOf` などでは `day` と同じ） |
+| `date` | `dates` `D` |
 | `hour` | `hours` `h` |
 | `minute` | `minutes` `m` |
 | `second` | `seconds` `s` |
 | `millisecond` | `milliseconds` `ms` |
+
+- 大文字と小文字を区別する。`M` は月、`m` は分
+- `date` と `day` の違いがあるのは `get`・`set` だけ（`date` は日、`day` は曜日）。ほかのメソッドでは、どちらも日を指す
+- `get`・`set` では週を使えない
+- この表にない名前を渡すと、`TypeError` を投げる
 
 ## 15. 不正な日時
 

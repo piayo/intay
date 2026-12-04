@@ -116,6 +116,16 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d("2000-02-10").daysInMonth(), "400 で割り切れる年"),
       c((d) => d("2026-04-10").daysInMonth()),
       c((d) => d(null).year()),
+      c((d) => d(null).daysInMonth()),
+      c((d) => d(BASE).get("year"), "名前で取得"),
+      c((d) => d(BASE).get("month")),
+      c((d) => d(BASE).get("date")),
+      c((d) => d(BASE).get("D"), "D は日"),
+      c((d) => d(BASE).get("day"), "day は曜日"),
+      c((d) => d(BASE).get("d")),
+      c((d) => d(BASE).get("hours")),
+      c((d) => d(BASE).get("ms")),
+      c((d) => d(null).get("year")),
     ],
   },
   {
@@ -139,6 +149,17 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(BASE).minute(60).format("HH:mm")),
       c((d) => d(BASE).second(-1).format("HH:mm:ss")),
       c((d) => d(BASE).millisecond(1000).format("HH:mm:ss.SSS")),
+      c((d) => d(BASE).day(7).format("YYYY-MM-DD"), "次の日曜"),
+      c((d) => d(BASE).day(-1).format("YYYY-MM-DD"), "前の土曜"),
+      c((d) => d(BASE).hour(1.7).format("HH:mm"), "小数は切り捨て"),
+      c((d) => d(BASE).month(Number.NaN).isValid()),
+      c((d) => d(BASE).year(99).format("YYYY-MM-DD")),
+      c((d) => d(BASE).set("month", 0).format("YYYY-MM-DD"), "名前で設定"),
+      c((d) => d(BASE).set("date", 1).format("YYYY-MM-DD")),
+      c((d) => d(BASE).set("D", 31).format("YYYY-MM-DD")),
+      c((d) => d(BASE).set("day", 0).format("YYYY-MM-DD")),
+      c((d) => d(BASE).set("hours", 0).format("YYYY-MM-DD HH:mm")),
+      c((d) => d(null).year(2030).isValid()),
       c((d) => {
         const a = d(BASE);
         a.year(2000);
@@ -163,6 +184,30 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(BASE).add(2, "M").format("YYYY-MM-DD")),
       c((d) => d(BASE).add(-3, "day").format("YYYY-MM-DD")),
       c((d) => d(BASE).add(1.5, "day").format("YYYY-MM-DD HH:mm"), "小数"),
+      c((d) => d(BASE).add(0.5, "day").format("YYYY-MM-DD HH:mm"), "日の小数は四捨五入"),
+      c((d) => d(BASE).add(-1.5, "day").format("YYYY-MM-DD HH:mm")),
+      c((d) => d(BASE).subtract(1.5, "day").format("YYYY-MM-DD HH:mm")),
+      c((d) => d(BASE).add(1.5, "week").format("YYYY-MM-DD HH:mm"), "週は 7 倍してから四捨五入"),
+      c((d) => d(BASE).add(1.5, "hour").format("YYYY-MM-DD HH:mm"), "時以下の小数はそのまま足す"),
+      c((d) => d(BASE).add(1.5, "month").format("YYYY-MM-DD"), "月の小数は切り捨て"),
+      c((d) => d(BASE).add(1.5, "year").format("YYYY-MM-DD")),
+      differs(
+        (d) => d(BASE).add(-1.5, "month").format("YYYY-MM-DD"),
+        "月と年の小数は 0 の方向へ切り捨てる（Day.js は場合によって変わる）",
+      ),
+      c((d) => d(BASE).add(5).format("HH:mm:ss.SSS"), "単位を省くとミリ秒"),
+      c((d) => d(BASE).add(Number.NaN, "day").isValid()),
+      differs(
+        (d) => d(BASE).add(1, "D").format("YYYY-MM-DD HH:mm:ss.SSS"),
+        "D は day と同じ（Day.js は 1 ミリ秒進む）",
+      ),
+      differs(
+        (d) =>
+          d(BASE)
+            .add(1, "DAYS" as "days")
+            .format("YYYY-MM-DD"),
+        "一覧にない単位は TypeError（Day.js は大文字も受ける）",
+      ),
       c((d) => d("2026-01-31").add(1, "month").format("YYYY-MM-DD"), "月末"),
       c((d) => d("2024-01-31").add(1, "month").format("YYYY-MM-DD"), "うるう年の月末"),
       c((d) => d("2026-03-31").subtract(1, "month").format("YYYY-MM-DD")),
