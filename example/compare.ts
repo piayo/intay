@@ -1,8 +1,8 @@
 /** 同じ式を Day.js と Intay に渡し、結果を比べる。確認ページとテストの両方から使う。 */
 import type { Lib } from "./reference.js";
 
-/** 一致・不一致・未実装。 */
-export type Status = "match" | "mismatch" | "todo";
+/** 一致・不一致・未実装・決めた違い（docs/compatibility.md に理由がある）。 */
+export type Status = "match" | "mismatch" | "todo" | "differs";
 
 export type Outcome =
   | { readonly ok: true; readonly value: unknown }
@@ -32,8 +32,14 @@ function same(a: Outcome, b: Outcome): boolean {
   return false;
 }
 
-export function judge(dayjs: Outcome, intay: Outcome): Status {
-  return isUnimplemented(intay) ? "todo" : same(dayjs, intay) ? "match" : "mismatch";
+/**
+ * @param differs 結果が違うと決めた事例なら true。このとき、結果が同じなら「不一致」にする
+ *   （違いがなくなったのに、印が残っている）。
+ */
+export function judge(dayjs: Outcome, intay: Outcome, differs = false): Status {
+  if (isUnimplemented(intay)) return "todo";
+  if (same(dayjs, intay)) return differs ? "mismatch" : "match";
+  return differs ? "differs" : "mismatch";
 }
 
 export function show(outcome: Outcome): string {

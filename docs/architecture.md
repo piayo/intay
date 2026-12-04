@@ -31,7 +31,7 @@ src/
 ├── instance.ts    # Intay クラス: 取得・設定・算術・境界・比較・diff・変換（一部済）
 ├── types.ts       # 公開する型（済）
 ├── units.ts       # 単位名の正規化（済）
-├── format.ts      # 書式トークンの字句解析と出力（Phase 3）
+├── format.ts      # 書式テンプレートの出力（数字と記号のトークンは済。名前のトークンは Phase 3）
 ├── parse.ts       # 書式を指定した解析（Phase 3）
 ├── relative.ts    # from / to / fromNow / toNow（Phase 5）
 ├── duration.ts    # 期間（Phase 6）
@@ -52,7 +52,7 @@ src/
 | 算術 | 日以上は `ZonedDateTime.add()` で暦どおりに足す。夏時間の日も 1 日は 1 日。時以下は経過時間で足す |
 | 境界 | `startOf("day")` は `startOfDay()` を使う。月と年は `with({ day: 1 })` などで丸めてから `startOfDay()`。`endOf` は次の境界から 1 ミリ秒引く |
 | 比較 | 単位がなければ `epochNanoseconds` で比べる。単位があれば `startOf(unit)` どうしで比べる |
-| 書式 | 書式文字列を 1 度だけ字句解析してトークン列にする。トークン列は上限付きのキャッシュ（100 件ほど）に置く |
+| 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
 | ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat#formatToParts` から 1 度だけ作る |
 | 不正な日時 | Temporal の例外は生成の段階で捕まえて、`null` にする。以降の操作は `null` を伝える |
 

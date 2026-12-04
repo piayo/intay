@@ -6,7 +6,7 @@ import { dayjs, type Lib } from "../../example/reference.js";
 import { createIntay } from "../../src/index.js";
 
 /** 実装が済んだ分類。ここにある分類は、すべての事例が一致しなければならない。 */
-const DONE: ReadonlySet<string> = new Set([]);
+const DONE: ReadonlySet<string> = new Set(["create", "convert"]);
 
 describe.each(["ja", "en"] as const)("Day.js との突き合わせ（%s）", (locale) => {
   // Intay は Day.js 互換を目指すので、同じ型として渡す
@@ -20,10 +20,10 @@ describe.each(["ja", "en"] as const)("Day.js との突き合わせ（%s）", (lo
       for (const item of category.cases) {
         const expected = attempt(item.run, dayjs);
         const actual = attempt(item.run, intay);
-        const status = judge(expected, actual);
+        const status = judge(expected, actual, item.differs !== undefined);
         const detail = `${codeOf(item.run)}: Day.js ${show(expected)} / Intay ${show(actual)}`;
-        // 未実装は許すが、違う結果を返すことは許さない
-        if (DONE.has(category.id)) expect(status, detail).toBe("match");
+        // 未実装は許すが、決めていない違いは許さない
+        if (DONE.has(category.id)) expect(["match", "differs"], detail).toContain(status);
         else expect(status, detail).not.toBe("mismatch");
       }
     });

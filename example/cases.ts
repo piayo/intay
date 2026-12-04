@@ -12,6 +12,8 @@ export interface Case {
   readonly run: (d: Lib) => unknown;
   /** 補足（境界値の意図など）。 */
   readonly note?: string;
+  /** Day.js と違う結果にすると決めた事例なら、その理由。docs/compatibility.md にも書く。 */
+  readonly differs?: string;
 }
 
 export interface Category {
@@ -22,6 +24,8 @@ export interface Category {
 }
 
 const c = (run: Case["run"], note?: string): Case => (note === undefined ? { run } : { run, note });
+/** Day.js と違う結果にすると決めた事例。 */
+const differs = (run: Case["run"], reason: string): Case => ({ run, differs: reason });
 
 /** 基準の日時。金曜の午後。 */
 export const BASE = "2026-12-04 15:07:09.123";
@@ -48,13 +52,27 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d("2026-12-04T10:20:30+09:00").valueOf()),
       c((d) => d("2026-12").format("YYYY-MM-DD")),
       c((d) => d("2026").format("YYYY-MM-DD")),
-      c((d) => d("2026-02-30").format("YYYY-MM-DD"), "存在しない日"),
+      c((d) => d("2026-02-30").format("YYYY-MM-DD"), "存在しない日は繰り上がる"),
+      c((d) => d("2026-12-04 24:00").format(), "24 時は翌日の 0 時"),
+      c((d) => d("2026/12/04").format()),
+      c((d) => d("20261204").format()),
+      c((d) => d("2026-12-4 9:5").format(), "1 桁の月日・時分"),
+      c((d) => d("2026-12-04T10:20:30.123456").format("HH:mm:ss.SSS"), "ミリ秒より下は切り捨て"),
+      differs(
+        (d) => d("2026-12-04T10:20:30.5").format("HH:mm:ss.SSS"),
+        "小数秒は秒の小数として読む（Day.js は 5 ミリ秒）",
+      ),
+      differs((d) => d("Dec 4 2026").isValid(), "決まった形だけを読む（Day.js は Date に任せる）"),
+      differs((d) => d(" 2026-12-04").isValid(), "決まった形だけを読む（先頭の空白）"),
+      differs((d) => d("0099-06-15").format("YYYY"), "年が 0〜99 でも、書いてある年にする"),
       c((d) => d(new Date(0)).valueOf()),
       c((d) => d(new Date(Number.NaN)).isValid()),
       c((d) => d(0).valueOf()),
       c((d) => d(1764824829123).format("YYYY-MM-DD HH:mm:ss.SSS")),
       c((d) => d(d("2026-12-04")).format("YYYY-MM-DD")),
       c((d) => d(d(null)).isValid()),
+      c((d) => d(Number.NaN).isValid()),
+      c((d) => d(1.5).valueOf(), "小数のミリ秒は切り捨て"),
     ],
   },
   {
@@ -248,6 +266,10 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(BASE).toISOString()),
       c((d) => d(BASE).toJSON()),
       c((d) => d(BASE).unix()),
+      c((d) => d(-500).unix(), "負の値も切り捨て"),
+      c((d) => d(BASE).toString()),
+      c((d) => d(null).toString()),
+      c((d) => d(null).unix()),
       c((d) => d(BASE).isValid()),
       c((d) => d(null).format()),
       c((d) => d(null).valueOf()),

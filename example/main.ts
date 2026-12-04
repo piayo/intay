@@ -13,7 +13,12 @@ interface Row {
   readonly status: Status;
 }
 
-const STATUS_LABEL: Record<Status, string> = { match: "一致", mismatch: "不一致", todo: "未実装" };
+const STATUS_LABEL: Record<Status, string> = {
+  match: "一致",
+  mismatch: "不一致",
+  todo: "未実装",
+  differs: "決めた違い",
+};
 
 const params = new URLSearchParams(location.search);
 const locale: LocaleName = params.get("locale") === "en" ? "en" : "ja";
@@ -29,10 +34,10 @@ const sections = CATEGORIES.map((category) => ({
     return {
       index: i + 1,
       code: codeOf(item.run),
-      note: item.note ?? "",
+      note: item.differs ?? item.note ?? "",
       dayjs: a,
       intay: b,
-      status: judge(a, b),
+      status: judge(a, b, item.differs !== undefined),
     };
   }),
 }));
@@ -81,7 +86,7 @@ localeSelect.addEventListener("change", () => {
 });
 
 const summary = document.querySelector("#summary")!;
-for (const status of ["match", "mismatch", "todo"] as const) {
+for (const status of ["match", "differs", "mismatch", "todo"] as const) {
   summary.append(
     el("span", { class: `badge ${status}` }, `${STATUS_LABEL[status]} ${count(allRows, status)}`),
   );
@@ -96,7 +101,7 @@ for (const { category, rows } of sections) {
       "a",
       { href: `#${category.id}` },
       el("span", {}, category.title),
-      el("small", {}, `${count(rows, "match")}/${rows.length}`),
+      el("small", {}, `${count(rows, "match") + count(rows, "differs")}/${rows.length}`),
     ),
   );
   const tbody = el("tbody");
@@ -126,7 +131,11 @@ for (const { category, rows } of sections) {
         "h2",
         {},
         category.title,
-        el("small", {}, `一致 ${count(rows, "match")} / ${rows.length}`),
+        el(
+          "small",
+          {},
+          `一致 ${count(rows, "match")}・決めた違い ${count(rows, "differs")} / ${rows.length}`,
+        ),
       ),
       category.note ? el("p", { class: "note" }, category.note) : "",
       el(

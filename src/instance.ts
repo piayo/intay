@@ -1,3 +1,4 @@
+import { DEFAULT_TEMPLATE, format } from "./format.js";
 import type { LocaleName } from "./types.js";
 
 /** 日時のインスタンス。Day.js と同じインターフェースを持ち、不変。 */
@@ -41,6 +42,16 @@ export class Intay {
   /** `toISOString()` と同じ。不正な日時なら `null`。 */
   toJSON(): string | null {
     return this.#zdt === null ? null : this.toISOString();
+  }
+
+  /**
+   * 書式テンプレートに従って文字列にする。省くと `YYYY-MM-DDTHH:mm:ssZ`。
+   * 不正な日時なら `Invalid Date`。
+   */
+  format(template?: string): string {
+    if (this.#zdt === null) return "Invalid Date";
+    // 空文字列も、省いたときと同じ書式にする
+    return format(this.#zdt, template || DEFAULT_TEMPLATE);
   }
 
   /** `Date#toUTCString()` と同じ形（`Fri, 04 Dec 2026 06:07:09 GMT`）。不正な日時なら `Invalid Date`。 */

@@ -8,6 +8,7 @@
   --match: #1a7f37;
   --mismatch: #cf222e;
   --todo: #9a6700;
+  --differs: #0969da;
   font-family: system-ui, sans-serif;
   font-size: 14px;
 }
@@ -179,6 +180,9 @@ tr.mismatch td {
 }
 .badge.mismatch {
   background: var(--mismatch);
+}
+.badge.differs {
+  background: var(--differs);
 }
 .badge.todo {
   background: var(--todo);

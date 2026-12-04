@@ -11,7 +11,8 @@
       <h1>Intay — Day.js との比較</h1>
       <p class="lead">
         同じ式を Day.js と Intay に渡した結果を並べる。値は
-        <code>Object.is</code> で比べ、両方とも例外なら例外の型で比べる。
+        <code>Object.is</code> で比べ、両方とも例外なら例外の型で比べる。「決めた違い」は、Day.js
+        と違う結果にすると決めた事例（理由は docs/compatibility.md）。
       </p>
       <dl id="env"></dl>
       <div class="controls">
@@ -23,6 +24,7 @@
           </select>
         </label>
         <label><input type="checkbox" name="status" value="match" checked /> 一致</label>
+        <label><input type="checkbox" name="status" value="differs" checked /> 決めた違い</label>
         <label><input type="checkbox" name="status" value="mismatch" checked /> 不一致</label>
         <label><input type="checkbox" name="status" value="todo" checked /> 未実装</label>
         <input id="search" type="search" placeholder="式・備考で絞り込む" />
