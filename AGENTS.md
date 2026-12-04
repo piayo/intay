@@ -1,0 +1,63 @@
+# AGENTS.md（Intay）
+
+AI エージェント向けの入口。Claude Code は `CLAUDE.md` からこのファイルを読み込む。
+
+Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temporal と Intl を使う。ランタイム依存はゼロで、ESM のみ。
+
+## 現在の状態（2026-12-04）
+
+- Phase 0（調査・要件）と Phase 1（基盤）は完了。Phase 1 はユーザーの確認待ち
+- 次の一手: Phase 2（Core）の方針を提案し、合意を得てから実装する
+- 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの
+
+## どこに何があるか
+
+| 知りたいこと | 場所 | npm に同梱 |
+|---|---|---|
+| 利用者向けの概要と例 | [README.md](README.md) | する |
+| 全 API（利用者向けのマニュアル） | [docs/api.md](docs/api.md) | する |
+| Day.js との I/F の違い・未決・範囲の外 | [docs/compatibility.md](docs/compatibility.md) | する |
+| Day.js からの移行手順（AI 向けの skill） | [skills/migrate-from-dayjs/SKILL.md](skills/migrate-from-dayjs/SKILL.md) | する |
+| 目的・原則・フェーズ・作業ルール | [docs/plan.md](docs/plan.md) | しない |
+| 内部設計・モジュール構成・テスト構成 | [docs/architecture.md](docs/architecture.md) | しない |
+| 決定と理由 | [docs/decisions/](docs/decisions/) の `platform.md`（PLT-n）・`api.md`（API-n）・`behavior.md`（BHV-n） | しない |
+| 実装の状況（Day.js との突き合わせ） | `pnpm dev` で開くページ。事例は [example/cases.ts](example/cases.ts) | しない |
+
+## コマンド
+
+Node.js 26 で実行する（`nvm use`）。
+
+```sh
+pnpm test           # Node.js（Asia/Tokyo と America/New_York）
+pnpm test:browser   # Chromium / Firefox / WebKit（初回は pnpm exec playwright install chromium firefox webkit）
+pnpm typecheck && pnpm lint && pnpm format:check
+pnpm check:docs     # 文書のリンク・アンカー・同梱の範囲を確かめる
+pnpm build          # dist/
+pnpm dev            # 確認ページ（example/）
+```
+
+## ルール
+
+- **進め方**
+  - [docs/plan.md §4](docs/plan.md#4-作業ルール) に従う
+  - 合意を得るまで、次の Phase の実装を始めない
+- **他のプロジェクトに触れない**
+  - 他のプロジェクトの名前・経緯・調査結果を、このリポジトリのファイル・コミット・PR に書かない
+- **Day.js への言及は最小限にする**
+  - 書くのは「Day.js と同じ I/F」「Day.js と互換」まで
+  - `src/` には `dayjs` という語を書かない
+  - 例外: 違いを説明する `docs/compatibility.md`、移行の skill、比べる相手として Day.js を使う `example/` とテスト
+- **文書**
+  - 利用者向け（README・`docs/api.md`・`docs/compatibility.md`・skill）は日本語。開発用の文書も日本語
+  - 簡潔に書く。事実は 1 か所にだけ書き、ほかからはリンクする
+  - 状態（済・未実装・提案など）と日付をはっきり書く
+  - **実装を変えたら、同じ変更で文書も直す**。API を実装したら、`docs/api.md` の「未実装」の印を外す
+  - **同梱する文書から、同梱しないファイルへリンクしない**。`pnpm check:docs` が確かめる
+  - 例の出力を書くときは、Day.js で実測して確かめる
+- **決定の記録**
+  - [docs/decisions/](docs/decisions/) の、該当するカテゴリのファイルに節を足す。カテゴリのファイルは増やさない
+  - 番号は変えない。覆すときは節を消さず、状態を「廃止（→ 新しい番号）」にする
+  - コードからは番号（例: `API-1`）で参照する
+- **依存**
+  - ランタイム依存は足さない
+  - 開発用の依存は、足す前に理由を説明して合意を得る

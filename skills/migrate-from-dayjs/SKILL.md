@@ -1,0 +1,125 @@
+---
+name: migrate-from-dayjs
+description: Day.js を使っているコードを Intay に移行する。「Day.js を Intay に置き換えて」「dayjs をやめたい」「dayjs から移行して」など、Day.js から Intay への移行・置き換え・その見積もりを頼まれたときに使う。
+---
+
+# Day.js から Intay への移行
+
+Intay は Day.js と同じ I/F を持つ。多くの呼び出しはそのまま動き、書き換えるのは import と初期設定だけで済む。ただし、範囲の外の API があれば移行できない。最初に棚卸しをして、可否を判断してから書き換える。
+
+## 仕様の在りか
+
+推測で書かない。必ず、インストールされている版に同梱された文書を読む。
+
+- `node_modules/intay/docs/api.md`: 全 API。見出しや表に「未実装」とある API は、その版では使えない
+- `node_modules/intay/docs/compatibility.md`: Day.js との I/F の違い、未決の挙動、範囲の外
+
+## 手順
+
+### 1. 前提を確かめる
+
+- `node_modules/intay/package.json` があること。なければ、インストールしてよいかを利用者に聞く
+- 実行環境に Temporal と `Intl.DurationFormat` があること
+  - 対象のブラウザ（`browserslist` など）と Node.js の版（`engines` など）を確かめる
+  - 満たさない環境が対象に含まれるなら、ここで止めて報告する
+
+### 2. 棚卸しする（まだ何も変えない）
+
+```sh
+git grep -n -E "from ['\"]dayjs|require\(['\"]dayjs|import\(['\"]dayjs"   # import
+git grep -n -E "\.extend\("                                             # プラグイン
+git grep -n -E "dayjs/locale/|\.locale\("                               # ロケール
+git grep -n -E "dayjs\.[A-Z][A-Za-z]+"                                  # 型（dayjs.Dayjs など）
+git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|isSame|isBefore|isAfter|isBetween|isSameOrBefore|isSameOrAfter)\(" # 呼び出し
+```
+
+次を一覧にする。
+
+- import している場所（Day.js を包んだ自前のモジュールがあるかどうかも）
+- 当てているプラグイン
+- ロケールの設定（グローバルに設定しているか、実行中に切り替えているか）
+- 使っている型
+- 書式文字列と、書式を指定した解析の書式
+- 使っているメソッドと単位
+
+### 3. 可否を判断する
+
+棚卸しの項目を、1 つずつ `api.md` と `compatibility.md` に照らす。
+
+| 判定 | 例 | 対応 |
+|---|---|---|
+| そのまま動く | `api.md` に載っていて「未実装」でない | 何もしない |
+| 書き換える | プラグイン、ロケールの設定、型の名前空間 | 手順 4・5 |
+| 移行できない | `utc`・`timezone`・`weekOfYear` などの範囲の外のプラグイン、「未実装」の API、`ja`・`en` 以外のロケール、書式・解析の範囲の外のトークン | **ここで止める** |
+
+移行できない項目が 1 つでもあれば、書き換えを始めない。場所（ファイルと行）と理由を一覧にして利用者に報告し、進め方を聞く。代わりの実装を勝手に作らない。
+
+### 4. Intay の関数を作るモジュールを 1 つ置く
+
+- Day.js を包んだ自前のモジュールがあれば、その中身だけを置き換える。呼び出し側の import は変えずに済む
+- なければ、新しく 1 つ作る
+
+関数の名前は、呼び出し側が使っている名前に合わせる。そうすれば差分が import の行だけになる。
+
+```ts
+import { createIntay } from "intay";
+import type * as intay from "intay";
+
+// 以前に dayjs.locale("ja") で決めていたロケールを、ここで決める
+const dayjs = createIntay({ locale: "ja" });
+
+// 型を dayjs.Dayjs の形で使っている場合だけ要る。使っている型の名前に合わせる
+declare namespace dayjs {
+  type Dayjs = intay.Intay;
+  type OpUnitType = intay.OpUnitType;
+}
+
+export default dayjs;
+```
+
+### 5. 置き換える
+
+| Day.js | Intay |
+|---|---|
+| `import dayjs from "dayjs"` | 手順 4 のモジュールから import する |
+| `import x from "dayjs/plugin/..."` と `dayjs.extend(x)` | 消す。`customParseFormat`・`isBetween`・`isSameOrAfter`・`isSameOrBefore`・`relativeTime`・`duration` は本体に入っている |
+| `import "dayjs/locale/ja"` と `dayjs.locale("ja")` | 消す。ロケールは手順 4 の `createIntay({ locale })` で決める |
+| 実行中の `dayjs.locale("en")`（切り替え） | 使えない。インスタンスの `locale("en")` か、別の `createIntay()` に書き換える。書き換え方を利用者に確かめる |
+| `dayjs.locale()`（取得） | そのまま |
+| `dayjs.duration(...)` | そのまま |
+
+- `package.json` の依存に `intay` を足す
+- `dayjs` を `peerDependencies` に置いているライブラリなら、その扱いを利用者に確かめる。利用者側のプロジェクトにも影響する
+
+### 6. 確かめる
+
+- 型検査・lint・テストを回す。日時のテストは、プロジェクトが決めているタイムゾーンで回す
+- テストが失敗したら、`compatibility.md` の「未決の挙動」に当たるかを調べる
+- テストの期待値は、黙って書き換えない。差の内容を報告して、どちらに合わせるかを利用者に聞く
+- 画面がある場合は、日付を表示する画面を開いて見比べる
+
+### 7. Day.js を外す
+
+- `package.json` から `dayjs` を消し、ロックファイルを更新する
+- `git grep -n dayjs` で、残っている参照がないことを確かめる
+  - 手順 4 で関数名に `dayjs` を残した場合は、その名前が残る
+- できれば、移行の前後でバンドルサイズを比べる
+
+### 8. 報告する
+
+次をまとめる。
+
+- 置き換えたファイルの数
+- 消したプラグインとロケールの設定
+- 書き換えたロケールの切り替え
+- テストの結果
+- Day.js と結果が違った箇所と、その扱い
+- 残した課題
+
+## してはいけないこと
+
+- `api.md` にない API や「未実装」の API を、推測で使う
+- 移行できない項目があるのに、書き換えを始める
+- テストの期待値を、報告せずに書き換える
+- Day.js と Intay が混ざった状態で、完了とする（段階的な移行を利用者が決めた場合は除く）
+- グローバルな設定を再現するために、可変の状態を自前で作る

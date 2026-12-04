@@ -1,0 +1,370 @@
+# API リファレンス
+
+Intay の全 API。Day.js と同じ I/F で、互換の範囲では同じ入力に同じ結果を返す。Day.js との違いは [compatibility.md](compatibility.md) にまとめている。
+
+> 開発中。「**未実装**」と書いた節と、状態の列に「未実装」とある API は、まだ使えない。
+
+- 例の出力は、タイムゾーン `Asia/Tokyo`、ロケール `ja` のとき
+- 例の `intay` は `createIntay({ locale: "ja" })` で作った関数
+
+## 目次
+
+1. [動作環境](#1-動作環境)
+2. [準備](#2-準備)
+3. [生成](#3-生成)
+4. [取得・設定](#4-取得設定)
+5. [算術](#5-算術)
+6. [開始・終了](#6-開始終了)
+7. [比較](#7-比較)
+8. [差分](#8-差分)
+9. [書式](#9-書式)
+10. [変換](#10-変換)
+11. [相対時間](#11-相対時間)
+12. [期間](#12-期間)
+13. [ロケール](#13-ロケール)
+14. [単位](#14-単位)
+15. [不正な日時](#15-不正な日時)
+16. [型](#16-型)
+
+## 1. 動作環境
+
+- Temporal と `Intl.DurationFormat` が必要。ブラウザと Node.js 26 以降が対象
+- ポリフィルは同梱していない
+- 日時は実行環境のローカルのタイムゾーンで扱う。夏時間で存在しない時刻・重複する時刻は、`Date` と同じ規則で決める
+- インスタンスは不変。どの操作も新しいインスタンスを返す
+
+## 2. 準備
+
+### `createIntay(options)`
+
+既定のロケールを決めた関数を作る。作った関数どうしは状態を共有しない。グローバルな設定はない。
+
+```ts
+import { createIntay } from "intay";
+
+export const intay = createIntay({ locale: "ja" }); // locale: "ja" | "en"
+```
+
+アプリの中では、このように 1 つのモジュールで関数を作って export し、それを import して使う。
+
+### default export
+
+`createIntay({ locale: "en" })` で作った関数。
+
+```ts
+import intay from "intay";
+
+intay.locale(); // "en"
+```
+
+## 3. 生成
+
+`intay(input?)` でインスタンスを作る。
+
+| 入力 | 結果 | 状態 |
+|---|---|---|
+| なし / `undefined` | 現在時刻 | |
+| `null` | 不正な日時 | |
+| 文字列（ISO 8601、`YYYY-MM-DD HH:mm:ss` の形） | オフセットがない文字列はローカル時刻として読む。日付だけなら、その日の 0 時になる。オフセット付きの文字列は、その時点として読む | 未実装 |
+| `Date` / 数値（エポックミリ秒） | その時点 | 未実装 |
+| インスタンス | 同じ日時・同じロケールの別インスタンス | 未実装 |
+| 文字列と書式（`intay(text, format, strict?)`） | 書式を指定した解析（[§9.2](#92-書式を指定した解析)） | 未実装 |
+
+```ts
+intay("2026-12-04").format();          // "2026-12-04T00:00:00+09:00"
+intay("2026-12-04T10:20:30Z").hour();  // 19
+intay("abc").isValid();                // false
+```
+
+開発中の版では、未実装の入力を渡すと `TypeError` を投げる（黙って現在時刻を返さない）。
+
+## 4. 取得・設定
+
+**未実装**
+
+| メソッド | 値 |
+|---|---|
+| `year()` | 年 |
+| `month()` | 月。**0 始まり**（1 月が 0） |
+| `date()` | 日 |
+| `day()` | 曜日。**日曜が 0** |
+| `hour()` `minute()` `second()` `millisecond()` | 時・分・秒・ミリ秒 |
+| `daysInMonth()` | その月の日数（取得だけ） |
+
+- 引数なしで取得する。引数を渡すと、その値に設定した新しいインスタンスを返す
+- 範囲外の値は繰り上がる
+
+```ts
+intay("2026-12-04").month();                       // 11
+intay("2026-12-04").month(12).format("YYYY-MM-DD"); // "2027-01-04"
+intay("2026-12-04").date(0).format("YYYY-MM-DD");   // "2026-11-30"
+intay("2024-02-10").daysInMonth();                  // 29
+```
+
+## 5. 算術
+
+**未実装**
+
+`add(n, unit)` / `subtract(n, unit)`。単位は [§14](#14-単位)。
+
+- 日以上の単位は、暦で足す。夏時間の日も 1 日は 1 日
+- 時以下の単位は、経過時間で足す
+- 月末は丸める
+
+```ts
+intay("2026-01-31").add(1, "month").format("YYYY-MM-DD"); // "2026-02-28"
+intay("2024-02-29").add(1, "year").format("YYYY-MM-DD");  // "2025-02-28"
+intay("2026-12-04").subtract(90, "minute").format("HH:mm"); // "22:30"
+```
+
+## 6. 開始・終了
+
+**未実装**
+
+`startOf(unit)` / `endOf(unit)`。
+
+- 単位より下を切り捨てた、最初の時点と最後の時点を返す
+- `endOf` は `.999` ミリ秒
+- `week` は日曜から始まる
+
+```ts
+intay("2026-12-04 15:07").startOf("month").format("YYYY-MM-DD HH:mm"); // "2026-12-01 00:00"
+intay("2026-12-04 15:07").endOf("day").format("HH:mm:ss.SSS");         // "23:59:59.999"
+intay("2026-12-04").startOf("week").format("YYYY-MM-DD");              // "2026-11-29"
+```
+
+## 7. 比較
+
+**未実装**
+
+| メソッド | 真になるとき |
+|---|---|
+| `isBefore(other, unit?)` | 前 |
+| `isAfter(other, unit?)` | 後 |
+| `isSame(other, unit?)` | 同じ |
+| `isSameOrBefore(other, unit?)` | 同じか前 |
+| `isSameOrAfter(other, unit?)` | 同じか後 |
+| `isBetween(a, b, unit?, inclusivity?)` | a と b の間。`inclusivity` は `"()"`（既定・両端を含まない）・`"[]"`・`"[)"`・`"(]"` |
+
+- `other` には、インスタンスのほか、生成と同じ入力（文字列など）も渡せる
+- 単位を省くと、ミリ秒で比べる
+- 単位を付けると、両方をその単位で `startOf` してから比べる
+- 不正な日時が絡む比較は、常に `false`
+
+```ts
+intay("2026-12-04 10:00").isSame("2026-12-04 23:00");                // false
+intay("2026-12-04 10:00").isSame("2026-12-04 23:00", "day");         // true
+intay("2026-12-04").isBetween("2026-12-04", "2026-12-05", "day", "[]"); // true
+```
+
+## 8. 差分
+
+**未実装**
+
+`diff(other, unit?, float?)`。`this - other` を、単位で数える。
+
+- 単位を省くとミリ秒
+- 既定では 0 の方向へ切り捨てる。`float` に `true` を渡すと、小数で返す
+- 月と年の差は、月末を考慮して数える
+
+```ts
+intay("2026-12-04").diff("2026-12-01", "day");                    // 3
+intay("2026-12-04 10:00").diff("2026-12-03 11:00", "day");        // 0
+intay("2026-12-04 10:00").diff("2026-12-03 11:00", "day", true);  // 0.9583333333333334
+```
+
+## 9. 書式
+
+**未実装**
+
+### 9.1 `format(template?)`
+
+テンプレートを省くと `YYYY-MM-DDTHH:mm:ssZ`。
+
+| トークン | 出力（`2026-12-04 15:07:09.123`） | 意味 |
+|---|---|---|
+| `YYYY` / `YY` | `2026` / `26` | 年 |
+| `M` / `MM` | `12` / `12` | 月 |
+| `MMM` / `MMMM` | `12月` / `12月`（en: `Dec` / `December`） | 月の名前 |
+| `D` / `DD` | `4` / `04` | 日 |
+| `d` | `5` | 曜日の数。日曜が 0 |
+| `dd` / `ddd` / `dddd` | `金` / `金` / `金曜日`（en: `Fr` / `Fri` / `Friday`） | 曜日の名前 |
+| `H` / `HH` | `15` / `15` | 時（24 時間） |
+| `h` / `hh` | `3` / `03` | 時（12 時間）。0 時は `12` |
+| `m` / `mm` | `7` / `07` | 分 |
+| `s` / `ss` | `9` / `09` | 秒 |
+| `SSS` | `123` | ミリ秒 |
+| `A` / `a` | `午後` / `午後`（en: `PM` / `pm`） | 午前・午後 |
+| `Z` / `ZZ` | `+09:00` / `+0900` | オフセット |
+| `[...]` | 括弧の中の文字 | エスケープ |
+
+ほかの文字は、そのまま出す。
+
+```ts
+intay("2026-12-04").format("YYYY年M月D日(dd)"); // "2026年12月4日(金)"
+intay("2026-12-04").format("[YYYY] YYYY");     // "YYYY 2026"
+```
+
+### 9.2 書式を指定した解析
+
+`intay(text, format, strict?)`。書式に使えるトークンは `YYYY` `MM` `DD` `HH` `mm` `ss` と区切り文字。
+
+| 例 | 厳密でない | 厳密（`strict = true`） |
+|---|---|---|
+| `intay("2026-12-04", "YYYY-MM-DD")` | 2026-12-04 | 2026-12-04 |
+| `intay("2026-9-8", "YYYY-MM-DD")` | 不正（桁が足りない） | 不正 |
+| `intay("2026-02-30", "YYYY-MM-DD")` | 2026-03-02（繰り上がる） | 不正 |
+| `intay("2026-12-04", "YYYY/MM/DD")` | 2026-12-04（区切りの違いを許す） | 不正 |
+
+厳密なときは、解析した日時を `format` で出し直した文字列が、入力と一致する場合だけ正しい日時になる。
+
+## 10. 変換
+
+| メソッド | 戻り値 | 状態 |
+|---|---|---|
+| `valueOf()` | エポックミリ秒。不正な日時なら `NaN` | |
+| `isValid()` | 正しい日時なら `true` | |
+| `toDate()` | `Date` | 未実装 |
+| `unix()` | エポック秒（切り捨て） | 未実装 |
+| `toISOString()` | UTC の ISO 8601（`2026-12-04T06:07:09.123Z`）。不正な日時なら `RangeError` を投げる | 未実装 |
+| `toJSON()` | `toISOString()` と同じ。不正な日時なら `null` | 未実装 |
+| `clone()` | 同じ日時の別インスタンス | 未実装 |
+
+## 11. 相対時間
+
+**未実装**
+
+| メソッド | 意味 |
+|---|---|
+| `from(other, withoutSuffix?)` | `other` から見たこの日時 |
+| `to(other, withoutSuffix?)` | この日時から見た `other` |
+| `fromNow(withoutSuffix?)` / `toNow(withoutSuffix?)` | `other` が現在時刻のとき |
+
+差は四捨五入して、次の表で言い表す。
+
+| 差 | ja | en |
+|---|---|---|
+| 0〜44 秒 | `数秒` | `a few seconds` |
+| 45〜89 秒 | `1分` | `a minute` |
+| 90 秒〜44 分 | `N分` | `N minutes` |
+| 45〜89 分 | `1時間` | `an hour` |
+| 90 分〜21 時間 | `N時間` | `N hours` |
+| 22〜35 時間 | `1日` | `a day` |
+| 36 時間〜25 日 | `N日` | `N days` |
+| 26〜45 日 | `1ヶ月` | `a month` |
+| 46 日〜10 か月 | `Nヶ月` | `N months` |
+| 11〜17 か月 | `1年` | `a year` |
+| 18 か月〜 | `N年` | `N years` |
+
+- 接尾辞: 過去は `〜前` / `… ago`、未来は `〜後` / `in …`。差が 0 のときは過去として扱う
+- `withoutSuffix` に `true` を渡すと、接尾辞を付けない
+
+```ts
+const base = intay("2026-12-04");
+base.subtract(3, "day").from(base);       // "3日前"
+base.add(90, "second").from(base);        // "2分後"
+base.to(base.add(3, "day"), true);        // "3日"
+```
+
+## 12. 期間
+
+**未実装**
+
+`intay.duration(...)` で期間を作る。
+
+| 生成 | 例 |
+|---|---|
+| `duration(n, unit)` | `intay.duration(90, "minutes")` |
+| `duration(object)` | `intay.duration({ hours: 1, minutes: 30 })` |
+| `duration(ms)` | `intay.duration(5400000)` |
+
+| メソッド | 戻り値 |
+|---|---|
+| `asMilliseconds()` `asSeconds()` `asMinutes()` `asHours()` `asDays()` `asWeeks()` `asMonths()` `asYears()` | 期間全体をその単位で表した数 |
+| `milliseconds()` `seconds()` `minutes()` `hours()` `days()` `weeks()` `months()` `years()` | その単位の部分 |
+| `humanize(withSuffix?)` | 相対時間と同じ言い表し（[§11](#11-相対時間)） |
+| `toISOString()` | ISO 8601 の期間（`PT1H30M`） |
+
+```ts
+intay.duration(90, "minutes").asHours();       // 1.5
+intay.duration(90, "minutes").minutes();       // 30
+intay.duration(90, "minutes").humanize();      // "2時間"
+intay.duration(-90, "minutes").humanize(true); // "2時間前"
+```
+
+## 13. ロケール
+
+対応するロケールは `ja` と `en`。
+
+| API | 意味 |
+|---|---|
+| `intay.locale()` | 関数の既定のロケールを返す。設定はできない |
+| `instance.locale()` | インスタンスのロケールを返す |
+| `instance.locale(name)` | ロケールだけを変えた新しいインスタンスを返す |
+
+```ts
+intay.locale();                                  // "ja"
+intay("2026-12-04").locale("en").format("dddd"); // "Friday"
+```
+
+## 14. 単位
+
+| 単位 | 別名 |
+|---|---|
+| `year` | `years` `y` |
+| `month` | `months` `M` |
+| `week` | `weeks` `w` |
+| `day` | `days` `d` |
+| `date` | `dates` `D`（`startOf` などでは `day` と同じ） |
+| `hour` | `hours` `h` |
+| `minute` | `minutes` `m` |
+| `second` | `seconds` `s` |
+| `millisecond` | `milliseconds` `ms` |
+
+## 15. 不正な日時
+
+`intay(null)`、解析できない文字列、厳密な解析の失敗などで、不正な日時ができる。
+
+| 操作 | 結果 |
+|---|---|
+| `isValid()` | `false` |
+| `format()` | `"Invalid Date"` |
+| `valueOf()`・取得系 | `NaN` |
+| 比較 | `false` |
+| `add`・`startOf` など | 不正な日時のまま |
+| `diff` | `NaN` |
+| `toJSON()` | `null` |
+| `toISOString()` | `RangeError` を投げる |
+
+## 16. 型
+
+| 型 | 意味 |
+|---|---|
+| `Intay` | インスタンス（クラス） |
+| `IntayStatic` | `createIntay()` が返す関数 |
+| `IntayInput` | 生成に渡せる入力 |
+| `IntayOptions` | `createIntay()` の設定 |
+| `LocaleName` | `"ja" \| "en"` |
+| `Unit` / `OpUnitType` | 単位（正式名だけ / 別名を含む） |
+
+default export は、型の名前空間 `Intay` と `OpUnitType` も持つ。
+
+```ts
+import intay from "intay";
+
+const d: intay.Intay = intay();
+```
+
+自分で作った関数でも `<関数名>.<型名>` の形で型を使いたいときは、型だけの名前空間を重ねる。
+
+```ts
+import { createIntay } from "intay";
+import type * as types from "intay";
+
+const intay = createIntay({ locale: "ja" });
+declare namespace intay {
+  type Instance = types.Intay;
+  type OpUnitType = types.OpUnitType;
+}
+export default intay;
+```

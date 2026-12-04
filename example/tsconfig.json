@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024", "ESNext.Temporal", "ESNext.Intl", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["."]
+}

@@ -1,5 +1,65 @@
 # Intay
 
-A Day.js-compatible date library powered by modern JavaScript APIs (Temporal / Intl).
+Day.js と同じ I/F を持つ日時ライブラリ。日時の計算は Temporal、表示は Intl に任せる。ランタイム依存はゼロ。
 
-> 開発中（Phase 0: 調査・要件定義）。計画は [docs/plan.md](docs/plan.md)、現状は [CLAUDE.md](CLAUDE.md) を参照。
+> 開発中。npm には未公開。[docs/api.md](docs/api.md) で「未実装」の印が付いた API は、まだ使えない。
+
+## 動作環境
+
+Temporal と `Intl.DurationFormat` がある環境（ブラウザ、Node.js 26 以降）。ポリフィルは同梱していない。
+
+## インストール
+
+```sh
+npm install intay
+```
+
+## 使い方
+
+アプリの中で 1 度だけ関数を作り、それを import して使う。グローバルな設定はない。
+
+```ts
+// date.ts
+import { createIntay } from "intay";
+
+export const intay = createIntay({ locale: "ja" });
+```
+
+```ts
+import { intay } from "./date";
+
+intay("2026-12-04").add(1, "month").startOf("month").format("YYYY-MM-DD"); // "2027-01-01"
+intay("2026-12-04").format("YYYY年M月D日(dd)");                            // "2026年12月4日(金)"
+intay("2026-12-04 10:00").isSame("2026-12-04 23:00", "day");              // true
+intay("2026-12-01").from(intay("2026-12-04"));                            // "3日前"
+intay.duration(90, "minutes").asHours();                                  // 1.5
+```
+
+全 API は [docs/api.md](docs/api.md)。
+
+## Day.js からの移行
+
+呼び出しの多くはそのまま動く。書き換えるのは次の 3 つ。
+
+- import の行
+- プラグインの `extend()`: 消す。必要な機能は最初から入っている
+- ロケールのグローバル設定: `createIntay({ locale })` に置き換える
+
+I/F の違いと範囲の外の機能は、[docs/compatibility.md](docs/compatibility.md) にまとめている。
+
+### AI に任せる
+
+移行手順の skill を同梱している。AI はこれに沿って、使っている API の棚卸し、可否の判断、置き換え、確認、報告までを行う。
+
+Claude Code で使うときは、skill へのシンボリックリンクをプロジェクトに張る。コピーしないので、Intay を更新すると skill も同じ版になる。
+
+```sh
+mkdir -p .claude/skills
+ln -s ../../node_modules/intay/skills/migrate-from-dayjs .claude/skills/migrate-from-dayjs
+```
+
+そのうえで「Day.js を Intay に移行して」と頼む。ほかの AI ツールでは、`node_modules/intay/skills/migrate-from-dayjs/SKILL.md` を読ませる。
+
+## 開発
+
+開発の手順と文書の地図は、リポジトリの `AGENTS.md` にある。

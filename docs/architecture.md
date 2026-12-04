@@ -1,83 +1,80 @@
-# Intay アーキテクチャ（Phase 0 提案）
+# 設計
 
-> 状態: 提案（合意待ち） ｜ 作成日: 2026-12-03
+内部の作りと開発環境を定める。決定の理由は [decisions/](decisions/) に置き、ここには結論だけを書く。
 
 ## 1. 内部表現
 
-各インスタンスは `Temporal.ZonedDateTime | null` を 1 つ持つ（`null` は不正な日時）。
+- インスタンスは `Temporal.ZonedDateTime | null` を 1 つと、ロケールを持つ。`null` は不正な日時（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
+- 期間は `Temporal.Duration` を包む
 
-- タイムゾーンは生成時の `Temporal.Now.timeZoneId()`（システムのローカル時刻）。Day.js が `Date` のローカル時刻で動くのと合わせる
-- `Instant` だけでは `startOf('day')` や `month()` が計算できない。`PlainDateTime` だけでは `valueOf()` と DST が扱えない。両方を満たすのは `ZonedDateTime`
-- DST で存在しない時刻・重複する時刻は `disambiguation: 'compatible'`（`Date` と同じ挙動）
-
-### 入力ごとの解釈
+### 入力ごとの解釈（Phase 2）
 
 | 入力 | 解釈 |
 |---|---|
 | なし / `undefined` | `Temporal.Now.zonedDateTimeISO()` |
-| `null` / 解析不能 | 不正 |
-| `Date` / 数値 | `Instant` → ローカルの `ZonedDateTime` |
-| オフセット付き ISO 文字列 | `Instant` として解析 → ローカルへ |
-| オフセットなしの文字列（`2026-12-03`・`2026-12-03 10:00`） | `PlainDateTime` として解析 → ローカルで `ZonedDateTime` に |
-| `Temporal.Instant` / `ZonedDateTime` | そのまま（`ZonedDateTime` はローカルへ） |
-| `Temporal.PlainDate` / `PlainDateTime` | ローカルの 0 時 / その時刻 |
+| `null` / 解析できない値 | 不正 |
+| `Date` / 数値 | `Instant` にしてから、ローカルの `ZonedDateTime` にする |
+| オフセット付きの文字列 | `Instant` として読み、ローカルの `ZonedDateTime` にする |
+| オフセットなしの文字列 | `PlainDateTime` として読み、ローカルの `ZonedDateTime` にする |
+| インスタンス | 同じ日時とロケール |
 
 ## 2. モジュール構成
 
-計画書の初期案より平らにする（必要な API が少ないため）。
-
 ```text
 src/
-├── index.ts          # createIntay()、default export（関数 + namespace）、型
-├── instance.ts       # Intay クラス: 取得・設定・算術・境界・比較・diff・変換
-├── create.ts         # 入力 → ZonedDateTime | null
-├── units.ts          # 単位名の正規化（'day' 'days' 'd' など）
-├── format.ts         # 書式トークンの字句解析と出力
-├── parse.ts          # customParseFormat 相当
-├── locale/
-│   ├── index.ts      # 現在のロケール、ロケール表の取得・キャッシュ
-│   ├── ja.ts         # 相対時間の文字列表（Day.js と同じ形）
-│   └── en.ts
-├── relative.ts       # from / to / fromNow / toNow
-└── duration.ts       # 別 export。Temporal.Duration を包む
+├── index.ts       # 公開する名前と default export（済）
+├── create.ts      # createIntay()、入力 → ZonedDateTime | null（済。入力の解釈は Phase 2）
+├── instance.ts    # Intay クラス: 取得・設定・算術・境界・比較・diff・変換（一部済）
+├── types.ts       # 公開する型（済）
+├── units.ts       # 単位名の正規化（Phase 2）
+├── format.ts      # 書式トークンの字句解析と出力（Phase 3）
+├── parse.ts       # 書式を指定した解析（Phase 3）
+├── relative.ts    # from / to / fromNow / toNow（Phase 5）
+├── duration.ts    # 期間（Phase 6）
+└── locale/        # ロケール表: 名前は Intl から作り、相対時間の文字列表は自前で持つ（Phase 3・5）
+    ├── index.ts
+    ├── ja.ts
+    └── en.ts
 ```
 
-依存の向き: `index → instance → (create, format, parse, relative) → (units, locale)`。`duration` は `units` と `locale` だけに依存する。循環なし。
+- 依存の向き: `index → create → instance → (format, parse, relative) → (units, locale)`
+- `duration` は `units` と `locale` だけに依存する
+- 循環を作らない
 
-## 3. 主要な実装方針
+## 3. 実装方針
 
-- **算術**: 日以上の単位は `ZonedDateTime.add({ months })`（暦の加算。DST の日も 1 日は 1 日）、時以下は経過時間の加算。Day.js と同じ区別
-- **境界**: `startOf('day')` は `zdt.startOfDay()`、月・年は `with({ day: 1 })` 後に `startOfDay()`。`endOf` は次の境界から 1 ミリ秒引く
-- **比較**: 単位なしは `Instant` の比較、単位ありは `startOf(unit)` 同士の比較（Day.js と同じ定義）
-- **書式**: 書式文字列を一度だけ字句解析してトークン列にし、上限付きキャッシュ（LRU 100 件程度）に入れる
-- **ロケール表**: 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から一度だけ作る
-- **ロケール**: モジュール単位の可変状態を持たない。`createIntay({ locale })` で既定のロケールを決めた関数を作り、各インスタンスがロケールを持つ。`extend()` は提供せず、必要な機能は組み込む（[ADR 0002](decisions/0002-instance-scoped-locale.md)）
-- **相対時間**: Day.js と同じ文字列表と閾値を持つ（[ADR 0003](decisions/0003-relative-time-table.md)）
-- **型**: `dayjs.Dayjs` と `dayjs.OpUnitType` を使えるよう、`function dayjs()` と `namespace dayjs` を合成して default export する
+| 対象 | 方針 |
+|---|---|
+| 算術 | 日以上は `ZonedDateTime.add()` で暦どおりに足す。夏時間の日も 1 日は 1 日。時以下は経過時間で足す |
+| 境界 | `startOf("day")` は `startOfDay()` を使う。月と年は `with({ day: 1 })` などで丸めてから `startOfDay()`。`endOf` は次の境界から 1 ミリ秒引く |
+| 比較 | 単位がなければ `epochNanoseconds` で比べる。単位があれば `startOf(unit)` どうしで比べる |
+| 書式 | 書式文字列を 1 度だけ字句解析してトークン列にする。トークン列は上限付きのキャッシュ（100 件ほど）に置く |
+| ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat#formatToParts` から 1 度だけ作る |
+| 不正な日時 | Temporal の例外は生成の段階で捕まえて、`null` にする。以降の操作は `null` を伝える |
 
-## 4. 開発環境（Phase 1 の案）
+## 4. 開発環境
 
-| 用途 | 案 | 理由 |
+ツールの選択と理由は [PLT-3](decisions/platform.md#plt-3-開発ツール)。
+
+| 場所 | 役割 |
+|---|---|
+| `tsconfig.json` | 型検査。`src`・`test`・`vitest.config.ts` が対象 |
+| `tsconfig.build.json` | `src` から `dist/` を作る |
+| `example/tsconfig.json` | 確認ページの型検査。DOM とモジュール解決 `Bundler` を足す |
+| `vitest.config.ts` | テストのプロジェクト（§5） |
+| `.oxfmtrc.json` | 整形の設定。Markdown を外す |
+| `scripts/check-docs.mjs` | 文書のリンク・アンカー・同梱の範囲を確かめる（`pnpm check:docs`） |
+| `AGENTS.md` / `CLAUDE.md` | AI エージェント向けの入口。`CLAUDE.md` は `AGENTS.md` を読み込むだけ |
+
+## 5. テスト
+
+| 種類 | 場所 | 実行 |
 |---|---|---|
-| 言語 | TypeScript | |
-| Node.js | 26（`.nvmrc` で固定） | Temporal が使える最初の LTS 系。手元には nvm で導入済み（v26.14.0） |
-| ビルド | `tsc` のみ（または tsdown） | 依存ゼロのライブラリなのでバンドラーは不要 |
-| テスト | Vitest（Node.js 26）と Vitest Browser Mode（Playwright: Chromium / Firefox / WebKit） | 移行対象と同じ道具。WebKit も対象として扱う（[ADR 0001](decisions/0001-assume-temporal-everywhere.md)） |
-| 比較テスト | `dayjs` を devDependencies に入れ、同じ入力で結果を比べる | |
-| Lint / Format | oxlint / oxfmt | 移行対象と揃える |
-| タイムゾーン固定 | `TZ=Asia/Tokyo` と、DST 検証用に `TZ=America/New_York` | |
+| 単体（Node.js） | `test/node/` | `pnpm test`。`Asia/Tokyo` と `America/New_York` の 2 つのプロジェクトで回す |
+| ブラウザ | `test/browser/` と `test/node/` | `pnpm test:browser`。Chromium・Firefox・WebKit で回す。`timezone.test.ts` は除く |
+| 型 | `test/types/` | `pnpm typecheck`。実行はしない。文書と skill に載せた型の例も、ここに同じ形で置いて検査する |
+| Day.js との突き合わせ | `example/cases.ts` | `pnpm dev`。同じ式を Day.js と Intay に渡し、結果を並べる |
 
-## 確認事項への回答（2026-12-03）
-
-| # | 論点 | 回答 | 記録 |
-|---|---|---|---|
-| Q1 | 過去の判断との関係 | Safari も対応予定。Temporal は全対象ブラウザで使える前提で進める | [ADR 0001](decisions/0001-assume-temporal-everywhere.md) |
-| Q2 | 利用側アプリの調査 | リポジトリを用意してもらう。届いたら書式とメソッドを [compatibility.md](compatibility.md) に反映する | **未完了**（場所の連絡待ち） |
-| Q3 | グローバルな副作用 | グローバル状態にせず、インスタンス単位にする | [ADR 0002](decisions/0002-instance-scoped-locale.md)（`createIntay({ locale })` 案で合意） |
-| Q4 | 相対時間の表記 | (a) Day.js と同じ文字列表と閾値を持つ | [ADR 0003](decisions/0003-relative-time-table.md) |
-| Q5 | リポジトリ | GitHub にはまだ作らない。当面ローカルのみ。npm 公開も未定 | — |
-| Q6 | Node.js | nvm で Node.js 26 を導入（v26.14.0、Temporal 動作確認済み） | — |
-
-## 残っている確認事項
-
-1. **利用側アプリのリポジトリ（Q2 の続き）**: 用意できたら、手元の場所を教えてください。
+- タイムゾーンは Vitest の `env.TZ` で固定する。Temporal と Intl の両方に効くことを、`timezone.test.ts` で確かめている
+- 必ず確かめるケース: 月末、うるう年、年末年始、0 時付近、夏時間、不正な日時、各書式トークン、ロケール、比較の単位、期間
+- Day.js と結果が違うときは、無条件に合わせない。理由を確かめて仕様を決める。決まったら [api.md](api.md) に、決まるまでは [compatibility.md](compatibility.md) の「未決の挙動」に書く
