@@ -50,7 +50,8 @@ src/
 | 対象 | 方針 |
 |---|---|
 | 算術 | 日以上は `ZonedDateTime.add()` で暦どおりに足す。夏時間の日も 1 日は 1 日。時以下は経過時間で足す |
-| 境界 | `startOf("day")` は `startOfDay()` を使う。月と年は `with({ day: 1 })` などで丸めてから `startOfDay()`。`endOf` は次の境界から 1 ミリ秒引く |
+| 設定 | `PlainDateTime` の上で差を足してから、`ZonedDateTime` に戻す。同じ日の中の変更は `with()` で戻し、今のオフセットを保つ |
+| 境界 | 日以上の `startOf` は、`PlainDate` を丸めてから `toZonedDateTime()` でその日の最初の時点にする。`endOf` は次の境界から 1 ミリ秒引く。時以下は `with()` で下の欄を 0 または最大にする |
 | 比較 | 単位がなければ `epochNanoseconds` で比べる。単位があれば `startOf(unit)` どうしで比べる |
 | 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
 | ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat#formatToParts` から 1 度だけ作る |
@@ -68,13 +69,14 @@ src/
 | `vitest.config.ts` | テストのプロジェクト（§5） |
 | `.oxfmtrc.json` | 整形の設定。Markdown を外す |
 | `scripts/check-docs.mjs` | 文書のリンク・アンカー・同梱の範囲を確かめる（`pnpm check:docs`） |
+| `scripts/check-examples.mjs` | README と `docs/api.md` に載せた例の出力を、ビルドした `dist/` で確かめる（`pnpm check:examples`） |
 | `AGENTS.md` / `CLAUDE.md` | AI エージェント向けの入口。`CLAUDE.md` は `AGENTS.md` を読み込むだけ |
 
 ## 5. テスト
 
 | 種類 | 場所 | 実行 |
 |---|---|---|
-| 単体（Node.js） | `test/node/` | `pnpm test`。`Asia/Tokyo` と `America/New_York` の 2 つのプロジェクトで回す |
+| 単体（Node.js） | `test/node/` | `pnpm test`。`Asia/Tokyo`・`America/New_York`・`America/Santiago` の 3 つのプロジェクトで回す。Santiago は夏時間が 0 時に切り替わる |
 | ブラウザ | `test/browser/` と `test/node/` | `pnpm test:browser`。Chromium・Firefox・WebKit で回す。`timezone.test.ts` は除く |
 | 型 | `test/types/` | `pnpm typecheck`。実行はしない。文書と skill に載せた型の例も、ここに同じ形で置いて検査する |
 | Day.js との突き合わせ | `example/cases.ts` | `pnpm dev` で結果を並べて見る。同じ事例を `test/node/reference.test.ts` でも回す。実装が済んだ分類は全件の一致を、ほかの分類は「不一致」がないことを確かめる |

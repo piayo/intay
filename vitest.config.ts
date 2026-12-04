@@ -18,7 +18,13 @@ const PLUGINS = [
   "relativeTime",
 ];
 
-/** タイムゾーンを固定して Node.js で動かすプロジェクト。DST 検証用に America/New_York も回す。 */
+/**
+ * タイムゾーンを固定して Node.js で動かすプロジェクト。
+ *
+ * - Asia/Tokyo: 夏時間がない
+ * - America/New_York: 夏時間の切り替えが午前 2 時
+ * - America/Santiago: 夏時間の切り替えが 0 時。0 時が存在しない日と、23 時台が 2 回ある日がある
+ */
 const nodeProject = (timeZone: string) => ({
   test: {
     name: `node:${timeZone}`,
@@ -34,6 +40,7 @@ export default defineConfig({
     projects: [
       nodeProject("Asia/Tokyo"),
       nodeProject("America/New_York"),
+      nodeProject("America/Santiago"),
       {
         // 比べる相手の Day.js は CommonJS。実行中に見つかると Vite が再読み込みして
         // テストが不安定になるので、先にバンドルの対象として挙げる

@@ -6,8 +6,8 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 
 ## 現在の状態（2026-12-04）
 
-- Phase 0（調査・要件）と Phase 1（基盤）は完了
-- Phase 2（Core）を実装中。方針は合意済み
+- Phase 0（調査・要件）・Phase 1（基盤）は完了。Phase 2（Core）も完了し、ユーザーの確認待ち
+- 次の一手: Phase 3（書式）の方針を提案し、合意を得てから実装する
 - 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの
 
 ## どこに何があるか
@@ -28,10 +28,11 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 Node.js 26 で実行する（`nvm use`）。
 
 ```sh
-pnpm test           # Node.js（Asia/Tokyo と America/New_York）
+pnpm test           # Node.js（Asia/Tokyo・America/New_York・America/Santiago）
 pnpm test:browser   # Chromium / Firefox / WebKit（初回は pnpm exec playwright install chromium firefox webkit）
 pnpm typecheck && pnpm lint && pnpm format:check
 pnpm check:docs     # 文書のリンク・アンカー・同梱の範囲を確かめる
+pnpm check:examples # 文書に載せた例の出力を確かめる（ビルドも行う）
 pnpm build          # dist/
 pnpm dev            # 確認ページ（example/）
 ```
@@ -53,7 +54,8 @@ pnpm dev            # 確認ページ（example/）
   - 状態（済・未実装・提案など）と日付をはっきり書く
   - **実装を変えたら、同じ変更で文書も直す**。API を実装したら、`docs/api.md` の「未実装」の印を外す
   - **同梱する文書から、同梱しないファイルへリンクしない**。`pnpm check:docs` が確かめる
-  - 例の出力を書くときは、Day.js で実測して確かめる
+  - 例の出力を書くときは、Day.js で実測して確かめる。実装が済んだ API の例は、`pnpm check:examples` が確かめる
+  - Day.js と違う結果にすると決めたら、`docs/compatibility.md` に書き、`example/cases.ts` に `differs` の事例を足す
 - **決定の記録**
   - [docs/decisions/](docs/decisions/) の、該当するカテゴリのファイルに節を足す。カテゴリのファイルは増やさない
   - 番号は変えない。覆すときは節を消さず、状態を「廃止（→ 新しい番号）」にする

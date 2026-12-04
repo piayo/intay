@@ -243,6 +243,20 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(BASE).endOf("second").format("YYYY-MM-DD HH:mm:ss.SSS")),
       c((d) => d(BASE).startOf("days").format("YYYY-MM-DD HH:mm"), "複数形"),
       c((d) => d(BASE).startOf("M").format("YYYY-MM-DD HH:mm"), "短縮形"),
+      c((d) => d(BASE).startOf("date").format("YYYY-MM-DD HH:mm"), "date は day と同じ"),
+      c((d) => d(BASE).endOf("D").format("YYYY-MM-DD HH:mm:ss.SSS")),
+      c((d) => d(BASE).endOf("w").format("YYYY-MM-DD HH:mm:ss.SSS")),
+      c((d) => d("2026-12-06 12:00").startOf("week").format("YYYY-MM-DD"), "日曜は週の最初の日"),
+      c((d) => d("2026-12-05 12:00").endOf("week").format("YYYY-MM-DD"), "土曜は週の最後の日"),
+      c(
+        (d) =>
+          d("2026-12-31 23:59:59.999").endOf("year").valueOf() ===
+          d("2026-12-31 23:59:59.999").valueOf(),
+      ),
+      c((d) => d(BASE).startOf("millisecond").format("HH:mm:ss.SSS")),
+      c((d) => d(BASE).endOf("millisecond").format("HH:mm:ss.SSS")),
+      c((d) => d(null).startOf("day").isValid()),
+      c((d) => d(null).endOf("month").isValid()),
     ],
   },
   {

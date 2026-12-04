@@ -42,7 +42,7 @@
 |---|---|---|---|
 | 0 | 調査・要件 | 対応範囲、互換の注意点、設計方針 | 完了 |
 | 1 | 基盤 | package・TypeScript・ビルド・テスト（Node.js とブラウザ）・lint・整形・エクスポート・確認ページ | 完了 |
-| 2 | Core | 全入力の生成、取得・設定、`add`・`subtract`、`startOf`・`endOf`、変換（`toDate` `toISOString` `unix` `clone` など）、数字と記号だけの書式トークン | 進行中 |
+| 2 | Core | 全入力の生成、取得・設定、`add`・`subtract`、`startOf`・`endOf`、変換（`toDate` `toISOString` `unix` `clone` など）、数字と記号だけの書式トークン | 完了（ユーザーの確認待ち） |
 | 3 | 書式 | 名前を出す書式トークン（月名・曜日・午前午後）、ロケール表、書式を指定した解析 | 未着手 |
 | 4 | 比較・差分 | `isBefore` などの比較、`isBetween`、`diff` | 未着手 |
 | 5 | 相対時間 | `from`・`to`・`fromNow`・`toNow` | 未着手 |
@@ -55,8 +55,8 @@
 
 - Phase 1: ビルドと全テストが通る
 - Phase 2〜6:
-  - 確認ページの該当する分類に、「不一致」と「未実装」が残っていない。残すものは理由を [compatibility.md](compatibility.md) に書く
-  - [api.md](api.md) の該当する「未実装」の印を外し、例の出力を確かめてある
+  - 確認ページの該当する分類に、「不一致」と「未実装」が残っていない。違う結果にすると決めた事例は「決めた違い」にして、理由を [compatibility.md](compatibility.md) に書く
+  - [api.md](api.md) の該当する「未実装」の印を外し、例の出力を確かめてある（`pnpm check:examples`）
 - Phase 7〜9: Phase を始めるときに決める
 
 ## 4. 作業ルール

@@ -107,6 +107,60 @@ function add(
   }
 }
 
+/** 単位の最初の時点。週は日曜から始まる。 */
+function startOf(zdt: Temporal.ZonedDateTime, unit: NormalizedUnit): Temporal.ZonedDateTime {
+  const date = zdt.toPlainDate();
+  switch (unit) {
+    // 日以上は、その日の最初の時点にする。0 時が存在しない日は、存在する最初の時刻になる
+    case "year":
+      return date.with({ month: 1, day: 1 }).toZonedDateTime(zdt.timeZoneId);
+    case "month":
+      return date.with({ day: 1 }).toZonedDateTime(zdt.timeZoneId);
+    case "week":
+      return date.subtract({ days: zdt.dayOfWeek % 7 }).toZonedDateTime(zdt.timeZoneId);
+    case "day":
+    case "date":
+      return zdt.startOfDay();
+    // 時以下は、今のオフセットを保ったまま下の欄を 0 にする
+    case "hour":
+      return zdt.with({ minute: 0, second: 0, millisecond: 0 });
+    case "minute":
+      return zdt.with({ second: 0, millisecond: 0 });
+    case "second":
+      return zdt.with({ millisecond: 0 });
+    case "millisecond":
+      return zdt;
+  }
+}
+
+/** 単位の最後の時点（ミリ秒の精度）。 */
+function endOf(zdt: Temporal.ZonedDateTime, unit: NormalizedUnit): Temporal.ZonedDateTime {
+  const first = startOf(zdt, unit).toPlainDate();
+  // 日以上は、次の単位の最初の時点から 1 ミリ秒引く
+  const before = (next: Temporal.PlainDate) =>
+    next.toZonedDateTime(zdt.timeZoneId).subtract({ milliseconds: 1 });
+  switch (unit) {
+    case "year":
+      return before(first.add({ years: 1 }));
+    case "month":
+      return before(first.add({ months: 1 }));
+    case "week":
+      return before(first.add({ days: 7 }));
+    case "day":
+    case "date":
+      return before(first.add({ days: 1 }));
+    // 時以下は、今のオフセットを保ったまま下の欄を最大にする
+    case "hour":
+      return zdt.with({ minute: 59, second: 59, millisecond: 999 });
+    case "minute":
+      return zdt.with({ second: 59, millisecond: 999 });
+    case "second":
+      return zdt.with({ millisecond: 999 });
+    case "millisecond":
+      return zdt;
+  }
+}
+
 /** 日時のインスタンス。Day.js と同じインターフェースを持ち、不変。 */
 export class Intay {
   /** ローカルのタイムゾーンの日時。精度はミリ秒。`null` は不正な日時（BHV-2）。 */
@@ -251,6 +305,18 @@ export class Intay {
   /** 量を引いた新しいインスタンスを返す。単位を省くとミリ秒。 */
   subtract(value: number, unit?: OpUnitType): Intay {
     return this.add(-Number(value), unit);
+  }
+
+  /** 単位の最初の時点を返す。`startOf("day")` はその日の 0 時。 */
+  startOf(unit: OpUnitType): Intay {
+    const normalized = normalizeUnit(unit);
+    return this.#map((zdt) => startOf(zdt, normalized));
+  }
+
+  /** 単位の最後の時点を返す。`endOf("day")` はその日の 23:59:59.999。 */
+  endOf(unit: OpUnitType): Intay {
+    const normalized = normalizeUnit(unit);
+    return this.#map((zdt) => endOf(zdt, normalized));
   }
 
   /**
