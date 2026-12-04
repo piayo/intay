@@ -373,6 +373,10 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(BASE).format("[YYYY] YYYY"), "エスケープ"),
       c((d) => d(BASE).format("YYYY-MM-DDTHH:mm:ss"), "未知の英字 T"),
       c((d) => d(BASE).format("YYYY年MM月DD日(dd)")),
+      c((d) => d(BASE).format("YYYY年M月D日 dddd")),
+      c((d) => d(BASE).format("ddd, MMM D, YYYY h:mm A")),
+      c((d) => d("2026-12-04 12:00").format("A a"), "12 時は午後"),
+      c((d) => d("2026-05-03").format("MMM MMMM dd ddd dddd")),
       c((d) => d(BASE).format("YYYY/M/D H:mm")),
       c((d) => d(BASE).format("")),
     ],
@@ -447,6 +451,15 @@ export const CATEGORIES: readonly Category[] = [
         a.locale("en");
         return a.locale();
       }, "元のインスタンスは変わらない"),
+      c((d) => d(BASE).locale("en").add(1, "month").format("MMM"), "操作をしても引き継ぐ"),
+      differs(
+        (d) => d(BASE).locale("fr").locale(),
+        "対応していない名前は TypeError（Day.js は今のロケールのまま）",
+      ),
+      differs(
+        (d) => d(BASE).locale("ja-JP").locale(),
+        "受ける名前は ja と en だけ（Day.js は ja として受ける）",
+      ),
     ],
   },
   {

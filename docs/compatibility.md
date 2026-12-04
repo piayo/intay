@@ -11,6 +11,7 @@ Intay は Day.js と同じ I/F を持ち、互換の範囲では同じ入力に�
 |---|---|---|
 | ロケールの設定 | グローバルに設定する | `createIntay({ locale })` で関数ごとに決める。インスタンスなら `locale(name)` で変える。グローバルな設定はない |
 | 関数の `locale()` | 取得と設定 | 取得だけ |
+| ロケールの名前 | 読み込んでいない名前は、黙って今のロケールのままにする。大文字や地域付きの名前（`"JA"`・`"ja-JP"`）は `ja` として受ける | `"ja"` と `"en"` だけを受ける。ほかは `TypeError` |
 | プラグイン | `extend()` で当てる | `extend()` はない。次の機能は最初から入っている: `customParseFormat`・`isBetween`・`isSameOrAfter`・`isSameOrBefore`・`relativeTime`・`duration` |
 | 型の名前空間 | 関数に型の名前空間がある | default export は名前空間 `Intay`・`OpUnitType` を持つ。`createIntay()` で作った関数に名前空間を付けたいときは、自分で重ねる（[api.md §16](api.md#16-型)） |
 | 読める文字列 | 自前で読めない形は `Date` に任せる。結果は実行環境による | 決まった形だけを読む（[api.md §3.1](api.md#31-文字列の読み方)）。ほかは不正な日時。`"Dec 4 2026"` や、先頭に空白がある文字列は読まない |

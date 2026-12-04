@@ -6,7 +6,16 @@ import { dayjs, type Lib } from "../../example/reference.js";
 import { createIntay } from "../../src/index.js";
 
 /** 実装が済んだ分類。ここにある分類は、すべての事例が一致しなければならない。 */
-const DONE: ReadonlySet<string> = new Set(["create", "convert", "get", "set", "arith", "boundary"]);
+const DONE: ReadonlySet<string> = new Set([
+  "create",
+  "convert",
+  "get",
+  "set",
+  "arith",
+  "boundary",
+  "format",
+  "locale",
+]);
 
 describe.each(["ja", "en"] as const)("Day.js との突き合わせ（%s）", (locale) => {
   // Intay は Day.js 互換を目指すので、同じ型として渡す

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { dayjs } from "../../example/reference.js";
-import intay from "../../src/index.js";
+import intay, { createIntay } from "../../src/index.js";
 
 const base = intay("2026-12-04 15:07:09.123");
 const morning = intay("2026-12-04 00:05:06.007");
@@ -107,11 +107,73 @@ describe("format: テンプレート", () => {
     expect(intay(null).format()).toBe("Invalid Date");
     expect(intay("abc").format("YYYY-MM-DD")).toBe("Invalid Date");
   });
+});
 
-  test("名前を出すトークンは、まだ TypeError", () => {
-    for (const template of ["MMM", "MMMM", "dd", "ddd", "dddd", "A", "a"]) {
-      expect(() => base.format(template), template).toThrow(TypeError);
-    }
+describe("format: 名前のトークン", () => {
+  const ja = createIntay({ locale: "ja" });
+
+  test.each([
+    ["MMM", "Dec", "12月"],
+    ["MMMM", "December", "12月"],
+    ["dd", "Fr", "金"],
+    ["ddd", "Fri", "金"],
+    ["dddd", "Friday", "金曜日"],
+    ["A", "PM", "午後"],
+    ["a", "pm", "午後"],
+  ])("%s", (template, en, japanese) => {
+    expect(base.format(template)).toBe(en);
+    expect(ja("2026-12-04 15:07:09.123").format(template)).toBe(japanese);
+  });
+
+  test("午前と午後は 12 時で分かれる", () => {
+    expect(morning.format("A a")).toBe("AM am");
+    expect(intay("2026-12-04 11:59:59.999").format("A a")).toBe("AM am");
+    expect(intay("2026-12-04 12:00").format("A a")).toBe("PM pm");
+    expect(ja("2026-12-04 00:00").format("A a")).toBe("午前 午前");
+    expect(ja("2026-12-04 12:00").format("A a")).toBe("午後 午後");
+  });
+
+  test("数字のトークンと混ぜられる", () => {
+    expect(ja("2026-12-04").format("YYYY年M月D日(dd)")).toBe("2026年12月4日(金)");
+    expect(ja("2026-12-04 15:07").format("YYYY年M月D日 dddd A h時m分")).toBe(
+      "2026年12月4日 金曜日 午後 3時7分",
+    );
+    expect(base.format("ddd, MMM D, YYYY h:mm A")).toBe("Fri, Dec 4, 2026 3:07 PM");
+    expect(base.format("[dddd] dddd")).toBe("dddd Friday");
+  });
+
+  test("locale(name) で、名前だけが変わる", () => {
+    expect(base.locale("ja").format("dddd MMMM A")).toBe("金曜日 12月 午後");
+    expect(ja("2026-12-04 15:07").locale("en").format("dddd MMMM A")).toBe("Friday December PM");
+    expect(base.locale("ja").valueOf()).toBe(base.valueOf());
+  });
+
+  // Intl のデータが実行環境ごとに違っても気づけるよう、すべての名前を比べる
+  describe.each(["ja", "en"] as const)("すべての名前が Day.js と同じ（%s）", (locale) => {
+    const create = createIntay({ locale });
+
+    test("月", () => {
+      for (let month = 1; month <= 12; month += 1) {
+        const text = `2026-${String(month).padStart(2, "0")}-15`;
+        expect(create(text).format("MMM|MMMM")).toBe(dayjs(text).locale(locale).format("MMM|MMMM"));
+      }
+    });
+
+    test("曜日", () => {
+      for (let day = 1; day <= 7; day += 1) {
+        const text = `2026-12-0${day}`;
+        expect(create(text).format("dd|ddd|dddd")).toBe(
+          dayjs(text).locale(locale).format("dd|ddd|dddd"),
+        );
+      }
+    });
+
+    test("午前と午後", () => {
+      for (let hour = 0; hour < 24; hour += 1) {
+        const text = `2026-12-04 ${hour}:30`;
+        expect(create(text).format("A|a")).toBe(dayjs(text).locale(locale).format("A|a"));
+      }
+    });
   });
 });
 
@@ -135,6 +197,9 @@ describe("format: Day.js と同じ結果", () => {
     "[YYYY] YYYY [[x]] [",
     "YYY YYYYY DDD HHH hhh mmm sss SSSS ZZZ",
     "YYYY年MM月DD日T",
+    "MMM MMMM dd ddd dddd A a",
+    "MMMMM ddddd AA aa Aa",
+    "dddd, MMMM D, YYYY h:mm A",
   ];
 
   test.each(TEXTS)("%s", (text) => {

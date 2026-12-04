@@ -31,14 +31,14 @@ src/
 ├── instance.ts    # Intay クラス: 取得・設定・算術・境界・比較・diff・変換（一部済）
 ├── types.ts       # 公開する型（済）
 ├── units.ts       # 単位名の正規化（済）
-├── format.ts      # 書式テンプレートの出力（数字と記号のトークンは済。名前のトークンは Phase 3）
+├── format.ts      # 書式テンプレートの出力（済）
 ├── parse.ts       # 書式を指定した解析（Phase 3）
 ├── relative.ts    # from / to / fromNow / toNow（Phase 5）
 ├── duration.ts    # 期間（Phase 6）
-└── locale/        # ロケール表: 名前は Intl から作り、相対時間の文字列表は自前で持つ（Phase 3・5）
-    ├── index.ts
-    ├── ja.ts
-    └── en.ts
+└── locale/        # ロケール表: 名前は Intl から作る（済）。相対時間の文字列表は自前で持つ（Phase 5）
+    ├── index.ts   # 名前の表を作って持つ。ロケール名を確かめる
+    ├── ja.ts      # ja だけの規則
+    └── en.ts      # en だけの規則
 ```
 
 - 依存の向き: `index → create → instance → (input, format, parse, relative) → (units, locale)`
@@ -54,7 +54,7 @@ src/
 | 境界 | 日以上の `startOf` は、`PlainDate` を丸めてから `toZonedDateTime()` でその日の最初の時点にする。`endOf` は次の境界から 1 ミリ秒引く。時以下は `with()` で下の欄を 0 または最大にする |
 | 比較 | 単位がなければ `epochNanoseconds` で比べる。単位があれば `startOf(unit)` どうしで比べる |
 | 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
-| ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat#formatToParts` から 1 度だけ作る |
+| ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から 1 度だけ作る（[BHV-5](decisions/behavior.md#bhv-5-月名曜日午前午後は-intl-から作る)）。名前を出すトークンを初めて使ったときに作る |
 | 不正な日時 | Temporal の例外は生成の段階で捕まえて、`null` にする。以降の操作は `null` を伝える |
 
 ## 4. 開発環境

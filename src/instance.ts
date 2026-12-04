@@ -1,5 +1,6 @@
 import { DEFAULT_TEMPLATE, format } from "./format.js";
 import { fromEpochMilliseconds, orInvalid } from "./input.js";
+import { assertLocale } from "./locale/index.js";
 import type { LocaleName, OpUnitType, UnitType } from "./types.js";
 import { MILLISECONDS, normalizeUnit, type NormalizedUnit } from "./units.js";
 
@@ -326,7 +327,7 @@ export class Intay {
   format(template?: string): string {
     if (this.#zdt === null) return "Invalid Date";
     // 空文字列も、省いたときと同じ書式にする
-    return format(this.#zdt, template || DEFAULT_TEMPLATE);
+    return format(this.#zdt, template || DEFAULT_TEMPLATE, this.#locale);
   }
 
   /** `Date#toUTCString()` と同じ形（`Fri, 04 Dec 2026 06:07:09 GMT`）。不正な日時なら `Invalid Date`。 */
@@ -341,9 +342,11 @@ export class Intay {
 
   /** このインスタンスのロケールを返す。 */
   locale(): LocaleName;
-  /** ロケールだけを変えた新しいインスタンスを返す。 */
+  /** ロケールだけを変えた新しいインスタンスを返す。対応していない名前は `TypeError`。 */
   locale(name: LocaleName): Intay;
   locale(name?: LocaleName): LocaleName | Intay {
-    return name === undefined ? this.#locale : new Intay(this.#zdt, name);
+    if (name === undefined) return this.#locale;
+    assertLocale(name);
+    return new Intay(this.#zdt, name);
   }
 }

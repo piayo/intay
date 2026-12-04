@@ -4,6 +4,9 @@
  * 長いトークンから先に当てる（`YYY` は `YY` と `Y`）。`[...]` の中はそのまま出す。
  * トークンでない文字も、そのまま出す。
  */
+import { namesOf } from "./locale/index.js";
+import type { LocaleName } from "./types.js";
+
 const TOKENS =
   /\[([^\]]+)\]|YYYY|YY|M{1,4}|D{1,2}|d{1,4}|H{1,2}|h{1,2}|m{1,2}|s{1,2}|SSS|Z{1,2}|A|a/g;
 
@@ -19,7 +22,10 @@ function offset(zdt: Temporal.ZonedDateTime, separator: string): string {
   return `${minutes < 0 ? "-" : "+"}${pad(Math.trunc(abs / 60))}${separator}${pad(abs % 60)}`;
 }
 
-export function format(zdt: Temporal.ZonedDateTime, template: string): string {
+/** 表から名前を取る。添字は、いつも表の範囲に収まる。表は、名前を出すトークンがあるときだけ作る。 */
+const pick = (list: readonly string[], index: number): string => list[index] as string;
+
+export function format(zdt: Temporal.ZonedDateTime, template: string, locale: LocaleName): string {
   return template.replace(TOKENS, (token: string, escaped: string | undefined) => {
     if (escaped !== undefined) return escaped;
     switch (token) {
@@ -31,12 +37,22 @@ export function format(zdt: Temporal.ZonedDateTime, template: string): string {
         return String(zdt.month);
       case "MM":
         return pad(zdt.month);
+      case "MMM":
+        return pick(namesOf(locale).monthsShort, zdt.month - 1);
+      case "MMMM":
+        return pick(namesOf(locale).months, zdt.month - 1);
       case "D":
         return String(zdt.day);
       case "DD":
         return pad(zdt.day);
       case "d":
         return String(zdt.dayOfWeek % 7);
+      case "dd":
+        return pick(namesOf(locale).weekdaysMin, zdt.dayOfWeek % 7);
+      case "ddd":
+        return pick(namesOf(locale).weekdaysShort, zdt.dayOfWeek % 7);
+      case "dddd":
+        return pick(namesOf(locale).weekdays, zdt.dayOfWeek % 7);
       case "H":
         return String(zdt.hour);
       case "HH":
@@ -57,11 +73,13 @@ export function format(zdt: Temporal.ZonedDateTime, template: string): string {
         return pad(zdt.millisecond, 3);
       case "Z":
         return offset(zdt, ":");
-      case "ZZ":
-        return offset(zdt, "");
+      case "A":
+        return pick(namesOf(locale).meridiem, zdt.hour < 12 ? 0 : 1);
+      case "a":
+        return pick(namesOf(locale).meridiem, zdt.hour < 12 ? 0 : 1).toLowerCase();
       default:
-        // 名前を出すトークン（MMM・MMMM・dd・ddd・dddd・A・a）は Phase 3 で対応する
-        throw new TypeError(`intay: 書式トークン ${token} にはまだ対応していません`);
+        // TOKENS に合うトークンで、残るのは ZZ だけ
+        return offset(zdt, "");
     }
   });
 }

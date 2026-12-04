@@ -1,5 +1,6 @@
 import { toZoned } from "./input.js";
 import { Intay } from "./instance.js";
+import { assertLocale } from "./locale/index.js";
 import type { IntayOptions, LocaleName } from "./types.js";
 
 /**
@@ -29,6 +30,7 @@ export interface IntayStatic {
  */
 export function createIntay(options: IntayOptions): IntayStatic {
   const { locale } = options;
+  assertLocale(locale);
   const intay = (...args: [input?: IntayInput]): Intay => {
     if (args.length > 1) {
       // 書式を指定した解析は Phase 3 で対応する。黙って書式を無視しないよう、はっきり失敗させる
