@@ -8,6 +8,16 @@ declare module "vitest" {
   }
 }
 
+/** example/reference.ts が Day.js に当てるプラグイン。 */
+const PLUGINS = [
+  "customParseFormat",
+  "duration",
+  "isBetween",
+  "isSameOrAfter",
+  "isSameOrBefore",
+  "relativeTime",
+];
+
 /** タイムゾーンを固定して Node.js で動かすプロジェクト。DST 検証用に America/New_York も回す。 */
 const nodeProject = (timeZone: string) => ({
   test: {
@@ -25,6 +35,15 @@ export default defineConfig({
       nodeProject("Asia/Tokyo"),
       nodeProject("America/New_York"),
       {
+        // 比べる相手の Day.js は CommonJS。実行中に見つかると Vite が再読み込みして
+        // テストが不安定になるので、先にバンドルの対象として挙げる
+        optimizeDeps: {
+          include: [
+            "dayjs",
+            "dayjs/locale/ja.js",
+            ...PLUGINS.map((name) => `dayjs/plugin/${name}.js`),
+          ],
+        },
         test: {
           name: "browser",
           include: ["test/browser/**/*.test.ts", "test/node/**/*.test.ts"],

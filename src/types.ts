@@ -7,20 +7,11 @@ export interface IntayOptions {
   readonly locale: LocaleName;
 }
 
-/** 単位の正式名。 */
+/** 単位の正式名。`date` は月の中の日、`day` は曜日（`get`・`set`）または日（`add`・`startOf` など）。 */
 export type Unit = "year" | "month" | "date" | "day" | "hour" | "minute" | "second" | "millisecond";
 
-/** `startOf` などに渡せる単位（Day.js と互換。複数形と短縮形も受ける）。 */
-export type OpUnitType =
-  | Unit
-  | "week"
-  | `${Exclude<Unit, "date">}s`
-  | "y"
-  | "M"
-  | "D"
-  | "d"
-  | "h"
-  | "m"
-  | "s"
-  | "ms"
-  | "w";
+/** `get`・`set` に渡せる単位。複数形と短縮形も受ける。 */
+export type UnitType = Unit | `${Unit}s` | "y" | "M" | "D" | "d" | "h" | "m" | "s" | "ms";
+
+/** `add`・`startOf` などに渡せる単位。`UnitType` に週を足したもの。 */
+export type OpUnitType = UnitType | "week" | "weeks" | "w";

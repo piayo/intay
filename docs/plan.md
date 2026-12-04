@@ -41,9 +41,9 @@
 | # | 名前 | 範囲 | 状態 |
 |---|---|---|---|
 | 0 | 調査・要件 | 対応範囲、互換の注意点、設計方針 | 完了 |
-| 1 | 基盤 | package・TypeScript・ビルド・テスト（Node.js とブラウザ）・lint・整形・エクスポート・確認ページ | 完了（ユーザーの確認待ち） |
-| 2 | Core | 全入力の生成、取得・設定、`add`・`subtract`、`startOf`・`endOf`、変換（`toDate` `toISOString` `unix` `clone` など） | 未着手 |
-| 3 | 書式 | 書式トークン、エスケープ、ロケール表、書式を指定した解析 | 未着手 |
+| 1 | 基盤 | package・TypeScript・ビルド・テスト（Node.js とブラウザ）・lint・整形・エクスポート・確認ページ | 完了 |
+| 2 | Core | 全入力の生成、取得・設定、`add`・`subtract`、`startOf`・`endOf`、変換（`toDate` `toISOString` `unix` `clone` など）、数字と記号だけの書式トークン | 進行中 |
+| 3 | 書式 | 名前を出す書式トークン（月名・曜日・午前午後）、ロケール表、書式を指定した解析 | 未着手 |
 | 4 | 比較・差分 | `isBefore` などの比較、`isBetween`、`diff` | 未着手 |
 | 5 | 相対時間 | `from`・`to`・`fromNow`・`toNow` | 未着手 |
 | 6 | 期間 | `duration`、`as*`、`humanize`、`Intl.DurationFormat` との連携 | 未着手 |

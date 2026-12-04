@@ -5,28 +5,32 @@
 ## 1. 内部表現
 
 - インスタンスは `Temporal.ZonedDateTime | null` を 1 つと、ロケールを持つ。`null` は不正な日時（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
+- 精度はミリ秒。生成のときにミリ秒より下を切り捨てる
 - 期間は `Temporal.Duration` を包む
 
-### 入力ごとの解釈（Phase 2）
+### 入力ごとの解釈
 
 | 入力 | 解釈 |
 |---|---|
-| なし / `undefined` | `Temporal.Now.zonedDateTimeISO()` |
+| なし / `undefined` | `Date.now()` をローカルの `ZonedDateTime` にする |
 | `null` / 解析できない値 | 不正 |
-| `Date` / 数値 | `Instant` にしてから、ローカルの `ZonedDateTime` にする |
+| `Date` / 数値 | エポックミリ秒から、ローカルの `ZonedDateTime` にする |
 | オフセット付きの文字列 | `Instant` として読み、ローカルの `ZonedDateTime` にする |
-| オフセットなしの文字列 | `PlainDateTime` として読み、ローカルの `ZonedDateTime` にする |
+| オフセットなしの文字列 | 1 月 1 日 0 時の `PlainDateTime` に各欄を足してから、ローカルの `ZonedDateTime` にする（[BHV-3](decisions/behavior.md#bhv-3-文字列は決まった形だけを読む)） |
 | インスタンス | 同じ日時とロケール |
+
+Temporal は、範囲外の値と読めない文字列で `RangeError` を投げる。これを捕まえて不正な日時にする。`TypeError` は捕まえない。
 
 ## 2. モジュール構成
 
 ```text
 src/
 ├── index.ts       # 公開する名前と default export（済）
-├── create.ts      # createIntay()、入力 → ZonedDateTime | null（済。入力の解釈は Phase 2）
+├── create.ts      # createIntay()（済）
+├── input.ts       # 入力 → ZonedDateTime | null（済。書式を指定した解析は Phase 3）
 ├── instance.ts    # Intay クラス: 取得・設定・算術・境界・比較・diff・変換（一部済）
 ├── types.ts       # 公開する型（済）
-├── units.ts       # 単位名の正規化（Phase 2）
+├── units.ts       # 単位名の正規化（済）
 ├── format.ts      # 書式トークンの字句解析と出力（Phase 3）
 ├── parse.ts       # 書式を指定した解析（Phase 3）
 ├── relative.ts    # from / to / fromNow / toNow（Phase 5）
@@ -37,7 +41,7 @@ src/
     └── en.ts
 ```
 
-- 依存の向き: `index → create → instance → (format, parse, relative) → (units, locale)`
+- 依存の向き: `index → create → instance → (input, format, parse, relative) → (units, locale)`
 - `duration` は `units` と `locale` だけに依存する
 - 循環を作らない
 
@@ -73,7 +77,7 @@ src/
 | 単体（Node.js） | `test/node/` | `pnpm test`。`Asia/Tokyo` と `America/New_York` の 2 つのプロジェクトで回す |
 | ブラウザ | `test/browser/` と `test/node/` | `pnpm test:browser`。Chromium・Firefox・WebKit で回す。`timezone.test.ts` は除く |
 | 型 | `test/types/` | `pnpm typecheck`。実行はしない。文書と skill に載せた型の例も、ここに同じ形で置いて検査する |
-| Day.js との突き合わせ | `example/cases.ts` | `pnpm dev`。同じ式を Day.js と Intay に渡し、結果を並べる |
+| Day.js との突き合わせ | `example/cases.ts` | `pnpm dev` で結果を並べて見る。同じ事例を `test/node/reference.test.ts` でも回す。実装が済んだ分類は全件の一致を、ほかの分類は「不一致」がないことを確かめる |
 
 - タイムゾーンは Vitest の `env.TZ` で固定する。Temporal と Intl の両方に効くことを、`timezone.test.ts` で確かめている
 - 必ず確かめるケース: 月末、うるう年、年末年始、0 時付近、夏時間、不正な日時、各書式トークン、ロケール、比較の単位、期間

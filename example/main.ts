@@ -1,29 +1,9 @@
-/**
- * Day.js と Intay に同じ式を渡し、結果を並べて比べるページ。
- * Day.js には、互換の範囲（docs/api.md）を比べるのに要るプラグインを当てる。
- */
-import dayjs from "dayjs/esm";
-import "dayjs/esm/locale/ja";
-import customParseFormat from "dayjs/esm/plugin/customParseFormat";
-import duration from "dayjs/esm/plugin/duration";
-import isBetween from "dayjs/esm/plugin/isBetween";
-import isSameOrAfter from "dayjs/esm/plugin/isSameOrAfter";
-import isSameOrBefore from "dayjs/esm/plugin/isSameOrBefore";
-import relativeTime from "dayjs/esm/plugin/relativeTime";
+/** Day.js と Intay に同じ式を渡し、結果を並べて比べるページ。 */
 import { createIntay, type LocaleName } from "../src/index.js";
-import { BASE, CATEGORIES, MORNING, type Case, type Lib } from "./cases.js";
+import { BASE, CATEGORIES, MORNING } from "./cases.js";
+import { attempt, codeOf, judge, show, type Outcome, type Status } from "./compare.js";
+import { dayjs, type Lib } from "./reference.js";
 
-dayjs.extend(customParseFormat);
-dayjs.extend(isSameOrAfter);
-dayjs.extend(isSameOrBefore);
-dayjs.extend(isBetween);
-dayjs.extend(relativeTime);
-dayjs.extend(duration);
-
-type Status = "match" | "mismatch" | "todo";
-type Outcome =
-  | { readonly ok: true; readonly value: unknown }
-  | { readonly ok: false; readonly error: unknown };
 interface Row {
   readonly index: number;
   readonly code: string;
@@ -41,61 +21,18 @@ dayjs.locale(locale);
 // Intay は Day.js 互換を目指すので、同じ型として渡す。足りないメソッドは実行時に「未実装」になる
 const intay = createIntay({ locale }) as unknown as Lib;
 
-function attempt(run: Case["run"], lib: Lib): Outcome {
-  try {
-    return { ok: true, value: run(lib) };
-  } catch (error) {
-    return { ok: false, error };
-  }
-}
-
-/** Intay がまだ持っていないメソッドや入力で失敗したか。 */
-function isUnimplemented(outcome: Outcome): boolean {
-  if (outcome.ok) return false;
-  const message = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
-  return /is not a function|まだ対応していません/.test(message);
-}
-
-function same(a: Outcome, b: Outcome): boolean {
-  if (a.ok && b.ok) return Object.is(a.value, b.value);
-  if (!a.ok && !b.ok) return a.error?.constructor === b.error?.constructor;
-  return false;
-}
-
-function show(outcome: Outcome): string {
-  if (!outcome.ok) {
-    const e = outcome.error;
-    return e instanceof Error ? `⚠ ${e.name}: ${e.message}` : `⚠ ${String(e)}`;
-  }
-  const v = outcome.value;
-  if (typeof v === "string") return JSON.stringify(v);
-  if (v === null || typeof v !== "object") return String(v);
-  return `(非プリミティブ) ${Object.prototype.toString.call(v)}`;
-}
-
-/** `(d) => ...` から本体だけを取り出す。 */
-function codeOf(run: Case["run"]): string {
-  return run
-    .toString()
-    .replace(/^\(?\s*d\s*\)?\s*=>\s*/, "")
-    .replace(/^\{\s*([\s\S]*)\s*\}$/, "$1")
-    .replace(/\n\s*/g, " ")
-    .trim();
-}
-
 const sections = CATEGORIES.map((category) => ({
   category,
   rows: category.cases.map((item, i): Row => {
     const a = attempt(item.run, dayjs);
     const b = attempt(item.run, intay);
-    const status: Status = isUnimplemented(b) ? "todo" : same(a, b) ? "match" : "mismatch";
     return {
       index: i + 1,
       code: codeOf(item.run),
       note: item.note ?? "",
       dayjs: a,
       intay: b,
-      status,
+      status: judge(a, b),
     };
   }),
 }));

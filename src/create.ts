@@ -1,8 +1,16 @@
+import { toZoned } from "./input.js";
 import { Intay } from "./instance.js";
 import type { IntayOptions, LocaleName } from "./types.js";
 
-/** `createIntay()` が受け付ける入力。Phase 1 では「なし」と `null` だけ。 */
-export type IntayInput = undefined | null;
+/**
+ * `createIntay()` が返す関数に渡せる入力。
+ *
+ * - なし・`undefined`: 現在時刻
+ * - `null`: 不正な日時
+ * - 文字列: オフセットがなければローカル時刻、あればその時点（BHV-3）
+ * - 数値: エポックミリ秒
+ */
+export type IntayInput = string | number | Date | Intay | null | undefined;
 
 /** `createIntay()` が返す関数。Day.js と同じインターフェースを持つ。 */
 export interface IntayStatic {
@@ -22,12 +30,13 @@ export interface IntayStatic {
 export function createIntay(options: IntayOptions): IntayStatic {
   const { locale } = options;
   const intay = (...args: [input?: IntayInput]): Intay => {
-    const [input] = args;
-    if (args.length > 1 || (input !== undefined && input !== null)) {
-      // Phase 2 で対応する入力。黙って現在時刻を返さないよう、はっきり失敗させる
-      throw new TypeError("intay: この入力にはまだ対応していません");
+    if (args.length > 1) {
+      // 書式を指定した解析は Phase 3 で対応する。黙って書式を無視しないよう、はっきり失敗させる
+      throw new TypeError("intay: 書式を指定した解析にはまだ対応していません");
     }
-    return new Intay(input === null ? null : Temporal.Now.zonedDateTimeISO(), locale);
+    const [input] = args;
+    // インスタンスは、日時もロケールもそのまま写す
+    return input instanceof Intay ? input.clone() : new Intay(toZoned(input), locale);
   };
   return Object.assign(intay, { locale: (): LocaleName => locale });
 }

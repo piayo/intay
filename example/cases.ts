@@ -5,9 +5,7 @@
  * - 戻り値はプリミティブにする（文字列・数値・真偽値）。インスタンスを返すと比べられない
  * - 現在時刻に依存する値は、どちらの実装でも同じ結果になる形（真偽値など）にする
  */
-import type dayjs from "dayjs/esm";
-
-export type Lib = typeof dayjs;
+import type { Lib } from "./reference.js";
 
 export interface Case {
   /** 実行する式。表示にはこの関数のソースを使う。 */
