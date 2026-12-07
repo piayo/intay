@@ -78,6 +78,10 @@ src/
 | `.oxfmtrc.json` | 整形の設定。Markdown を外す |
 | `scripts/check-docs.mjs` | 文書のリンク・アンカー・同梱の範囲を確かめる（`pnpm check:docs`） |
 | `scripts/check-examples.mjs` | README と `docs/api.md` に載せた例の出力を、ビルドした `dist/` で確かめる（`pnpm check:examples`） |
+| `scripts/size.mjs` | バンドルサイズを測り、Day.js と比べる（`pnpm size`）。ビルドした `dist/` と Day.js を、入口ごとに 1 つのファイルにまとめて縮める。結果は [compatibility.md §4](compatibility.md#4-バンドルサイズ) に書く。パッケージの大きさは [performance.md §2](performance.md#2-サイズ) |
+| `scripts/bench.mjs` | 性能を測り、Day.js と比べる（`pnpm bench`）。引数で実行環境を選ぶ（`node`・`chromium`・`firefox`・`webkit`。省くと `node`）。ブラウザは Playwright で動かす。倍率に目印（🟢⚪🟡🔴）を付けて出す。全件の結果は [performance.md §3](performance.md#3-性能) に、利用者向けの要約は [compatibility.md §5](compatibility.md#5-性能) に書く |
+| `scripts/bench-cases.mjs` | 性能を比べる事例と、測り方。事例ごとに、くり返しの回数を決めてから 7 回測り、中央値を採る。ライブラリごとに別の関数を作り、交互に測る |
+| `scripts/bundle.mjs` | 上の 2 つが使う。コードを Vite で 1 つのファイルにまとめる。Intay と同じ機能にした Day.js の入口も持つ |
 | `AGENTS.md` / `CLAUDE.md` | AI エージェント向けの入口。`CLAUDE.md` は `AGENTS.md` を読み込むだけ |
 
 ## 5. テスト

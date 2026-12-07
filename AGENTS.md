@@ -4,11 +4,13 @@ AI エージェント向けの入口。Claude Code は `CLAUDE.md` からこの�
 
 Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temporal と Intl を使う。ランタイム依存はゼロで、ESM のみ。
 
-## 現在の状態（2026-12-07）
+## 現在の状態（2026-12-08）
 
-- Phase 0（調査・要件）から Phase 6（期間）までは完了。Phase 7（追加機能）も完了し、ユーザーの確認待ち
-  - Phase 7 で足したのは、Proxy に包んでも使えるようにすること（API-3）だけ
-- 次の一手: Phase 8（置き換えの検証）の方針を提案し、合意を得てから始める
+- Phase 0（調査・要件）から Phase 7（追加機能）までは完了。Phase 8（置き換えの検証）も完了し、ユーザーの確認待ち
+  - Phase 8 で足したのは、バンドルサイズと性能の比較（`pnpm size`・`pnpm bench`）と、移行の skill の補足だけ。`src/` は変えていない
+- 次の一手: Phase 9（リリース準備）の方針を提案し、合意を得てから始める
+  - そのときに決めること: `package.json` の `engines`（Node.js 26 以上）を残すか。古い Node.js でビルドだけをする利用者は、設定によってはインストールできない
+- 性能の改善は未着手。基準（Day.js との比較の全件）と候補は [docs/performance.md](docs/performance.md) にある。いつ行うかは決めていない
 - 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの
 
 ## どこに何があるか
@@ -21,6 +23,7 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 | Day.js からの移行手順（AI 向けの skill） | [skills/migrate-from-dayjs/SKILL.md](skills/migrate-from-dayjs/SKILL.md) | する |
 | 目的・原則・フェーズ・作業ルール | [docs/plan.md](docs/plan.md) | しない |
 | 内部設計・モジュール構成・テスト構成 | [docs/architecture.md](docs/architecture.md) | しない |
+| 性能とサイズの記録（Day.js との比較の全件）・改善の候補 | [docs/performance.md](docs/performance.md) | しない |
 | 決定と理由 | [docs/decisions/](docs/decisions/) の `platform.md`（PLT-n）・`api.md`（API-n）・`behavior.md`（BHV-n） | しない |
 | 実装の状況（Day.js との突き合わせ） | `pnpm dev` で開くページ。事例は [example/cases.ts](example/cases.ts) | しない |
 
@@ -34,6 +37,8 @@ pnpm test:browser   # Chromium / Firefox / WebKit（初回は pnpm exec playwrig
 pnpm typecheck && pnpm lint && pnpm format:check
 pnpm check:docs     # 文書のリンク・アンカー・同梱の範囲を確かめる
 pnpm check:examples # 文書に載せた例の出力を確かめる（ビルドも行う）
+pnpm size           # バンドルサイズを測り、Day.js と比べる（ビルドも行う）
+pnpm bench          # 性能を測り、Day.js と比べる（ビルドも行う）。ブラウザでも測るときは pnpm bench node chromium firefox webkit
 pnpm build          # dist/
 pnpm dev            # 確認ページ（example/）
 ```
@@ -48,7 +53,7 @@ pnpm dev            # 確認ページ（example/）
 - **Day.js への言及は最小限にする**
   - 書くのは「Day.js と同じ I/F」「Day.js と互換」まで
   - `src/` には `dayjs` という語を書かない
-  - 例外: 違いを説明する `docs/compatibility.md`、移行の skill、比べる相手として Day.js を使う `example/` とテスト
+  - 例外: 違いを説明する `docs/compatibility.md`、移行の skill、比べる相手として Day.js を使う `example/`・テスト・計測のスクリプト（`scripts/` の `size.mjs`・`bench.mjs`・`bench-cases.mjs`・`bundle.mjs`）
 - **文書**
   - 利用者向け（README・`docs/api.md`・`docs/compatibility.md`・skill）は日本語。開発用の文書も日本語
   - 簡潔に書く。事実は 1 か所にだけ書き、ほかからはリンクする
