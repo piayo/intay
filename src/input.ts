@@ -1,6 +1,7 @@
 /**
  * 入力を、ローカルのタイムゾーンの `ZonedDateTime` にする（BHV-2・BHV-3）。
  * 精度はミリ秒に揃える。解釈できない入力は `null`（不正な日時）。
+ * 書式を指定した解析は parse.ts にある。
  */
 
 const DIGITS = String.raw`(\d{1,2})?`;
@@ -32,6 +33,35 @@ function toMilliseconds(fraction: string | undefined): number {
   return fraction === undefined ? 0 : Number(fraction.slice(0, 3).padEnd(3, "0"));
 }
 
+/** 読み取った欄。月と日は 1 始まり。 */
+export interface Fields {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  readonly hour: number;
+  readonly minute: number;
+  readonly second: number;
+  readonly millisecond: number;
+}
+
+/**
+ * 欄からローカルの日時を作る。
+ *
+ * 範囲外の値（13 月、0 日、25 時など）は繰り上げ・繰り下げる。1 月 1 日 0 時から順に足す。
+ */
+export function fromFields(fields: Fields, timeZone: string): Temporal.ZonedDateTime {
+  return Temporal.PlainDateTime.from({ year: fields.year, month: 1, day: 1 })
+    .add({ months: fields.month - 1 })
+    .add({ days: fields.day - 1 })
+    .add({
+      hours: fields.hour,
+      minutes: fields.minute,
+      seconds: fields.second,
+      milliseconds: fields.millisecond,
+    })
+    .toZonedDateTime(timeZone);
+}
+
 function parseText(text: string, timeZone: string): Temporal.ZonedDateTime {
   const local = LOCAL_TEXT.exec(text);
   if (local === null) {
@@ -39,17 +69,18 @@ function parseText(text: string, timeZone: string): Temporal.ZonedDateTime {
     return fromEpochMilliseconds(Temporal.Instant.from(text).epochMilliseconds, timeZone);
   }
   const [, year, month = "1", day = "1", hour = "0", minute = "0", second = "0", fraction] = local;
-  // 範囲外の値（13 月、0 日、25 時など）は繰り上げ・繰り下げる。1 月 1 日 0 時から順に足す
-  return Temporal.PlainDateTime.from({ year: Number(year), month: 1, day: 1 })
-    .add({ months: Number(month) - 1 })
-    .add({ days: Number(day) - 1 })
-    .add({
-      hours: Number(hour),
-      minutes: Number(minute),
-      seconds: Number(second),
-      milliseconds: toMilliseconds(fraction),
-    })
-    .toZonedDateTime(timeZone);
+  return fromFields(
+    {
+      year: Number(year),
+      month: Number(month),
+      day: Number(day),
+      hour: Number(hour),
+      minute: Number(minute),
+      second: Number(second),
+      millisecond: toMilliseconds(fraction),
+    },
+    timeZone,
+  );
 }
 
 /** インスタンス以外の入力を解釈する。 */

@@ -192,11 +192,6 @@ describe("型にない入力", () => {
       expect(loose(input).isValid(), String(input)).toBe(false);
     }
   });
-
-  test("書式を指定した解析は、まだ TypeError", () => {
-    expect(() => loose("2026-12-04", "YYYY-MM-DD")).toThrow(TypeError);
-    expect(() => loose(undefined, "YYYY")).toThrow(TypeError);
-  });
 });
 
 describe("夏時間（America/New_York）", () => {

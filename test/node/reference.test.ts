@@ -8,6 +8,7 @@ import { createIntay } from "../../src/index.js";
 /** 実装が済んだ分類。ここにある分類は、すべての事例が一致しなければならない。 */
 const DONE: ReadonlySet<string> = new Set([
   "create",
+  "parse",
   "convert",
   "get",
   "set",

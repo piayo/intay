@@ -1,6 +1,7 @@
 import { toZoned } from "./input.js";
 import { Intay } from "./instance.js";
 import { assertLocale } from "./locale/index.js";
+import { parse } from "./parse.js";
 import type { IntayOptions, LocaleName } from "./types.js";
 
 /**
@@ -10,12 +11,20 @@ import type { IntayOptions, LocaleName } from "./types.js";
  * - `null`: 不正な日時
  * - 文字列: オフセットがなければローカル時刻、あればその時点（BHV-3）
  * - 数値: エポックミリ秒
+ *
+ * 書式を付けたときは、文字列だけを読む。ほかの入力は不正な日時になる（インスタンスは除く）。
  */
 export type IntayInput = string | number | Date | Intay | null | undefined;
 
 /** `createIntay()` が返す関数。Day.js と同じインターフェースを持つ。 */
 export interface IntayStatic {
-  (input?: IntayInput): Intay;
+  /**
+   * インスタンスを作る。
+   *
+   * 書式を渡すと、その書式で文字列を読む（BHV-6）。`strict` が `true` なら、
+   * 読んだ日時を同じ書式で出し直した文字列が、入力と一致するときだけ正しい日時にする。
+   */
+  (input?: IntayInput, format?: string, strict?: boolean): Intay;
   /** この関数の既定のロケール。設定はできない（API-1）。 */
   locale(): LocaleName;
 }
@@ -31,14 +40,18 @@ export interface IntayStatic {
 export function createIntay(options: IntayOptions): IntayStatic {
   const { locale } = options;
   assertLocale(locale);
-  const intay = (...args: [input?: IntayInput]): Intay => {
-    if (args.length > 1) {
-      // 書式を指定した解析は Phase 3 で対応する。黙って書式を無視しないよう、はっきり失敗させる
-      throw new TypeError("intay: 書式を指定した解析にはまだ対応していません");
+  const intay = (input?: IntayInput, format?: string, strict?: boolean): Intay => {
+    // 型にない引数（書式の配列、3 番目のロケール名など）を、黙って無視しない
+    if (format != null && typeof format !== "string") {
+      throw new TypeError("intay: 書式には文字列だけを渡せます");
     }
-    const [input] = args;
+    if (strict !== undefined && typeof strict !== "boolean") {
+      throw new TypeError("intay: 3 番目の引数には真偽値だけを渡せます");
+    }
     // インスタンスは、日時もロケールもそのまま写す
-    return input instanceof Intay ? input.clone() : new Intay(toZoned(input), locale);
+    if (input instanceof Intay) return input.clone();
+    const zdt = format == null ? toZoned(input) : parse(input, format, strict === true, locale);
+    return new Intay(zdt, locale);
   };
   return Object.assign(intay, { locale: (): LocaleName => locale });
 }
