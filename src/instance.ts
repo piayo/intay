@@ -1,5 +1,5 @@
 import { DEFAULT_TEMPLATE, format } from "./format.js";
-import { fromEpochMilliseconds, orInvalid } from "./input.js";
+import { fromEpochMilliseconds, orInvalid, toZoned } from "./input.js";
 import { assertLocale } from "./locale/index.js";
 import type { LocaleName, OpUnitType, UnitType } from "./types.js";
 import { MILLISECONDS, normalizeUnit, type NormalizedUnit } from "./units.js";
@@ -162,6 +162,22 @@ function endOf(zdt: Temporal.ZonedDateTime, unit: NormalizedUnit): Temporal.Zone
   }
 }
 
+/** `isBetween` の両端の指定。1 文字目が `a`、2 文字目が `b`。`[` `]` は含む、`(` `)` は含まない。 */
+const INCLUSIVITIES = ["()", "[]", "[)", "(]"] as const;
+type Inclusivity = (typeof INCLUSIVITIES)[number];
+
+/**
+ * 生成と比較に渡せる入力。
+ *
+ * - なし・`undefined`: 現在時刻
+ * - `null`: 不正な日時
+ * - 文字列: オフセットがなければローカル時刻、あればその時点（BHV-3）
+ * - 数値: エポックミリ秒
+ *
+ * 書式を付けたときは、文字列だけを読む。ほかの入力は不正な日時になる（インスタンスは除く）。
+ */
+export type IntayInput = string | number | Date | Intay | null | undefined;
+
 /** 日時のインスタンス。Day.js と同じインターフェースを持ち、不変。 */
 export class Intay {
   /** ローカルのタイムゾーンの日時。精度はミリ秒。`null` は不正な日時（BHV-2）。 */
@@ -318,6 +334,76 @@ export class Intay {
   endOf(unit: OpUnitType): Intay {
     const normalized = normalizeUnit(unit);
     return this.#map((zdt) => endOf(zdt, normalized));
+  }
+
+  /**
+   * 相手と比べる（BHV-7）。前なら負、同じなら 0、後なら正。比べられないときは `NaN`。
+   *
+   * 単位を付けたときは、両方をその単位で `startOf` してから比べる。
+   */
+  #compare(other: IntayInput, unit: OpUnitType | null | undefined): number {
+    // 単位の名前は、不正な日時でも確かめる
+    const normalized = unit == null ? "millisecond" : normalizeUnit(unit);
+    const self = this.#zdt;
+    const that = other instanceof Intay ? other.#zdt : toZoned(other);
+    if (self === null || that === null) return Number.NaN;
+    // 表せる範囲の端では、startOf が範囲の外に出ることがある
+    const order = orInvalid(() =>
+      Temporal.Instant.compare(
+        startOf(self, normalized).toInstant(),
+        startOf(that, normalized).toInstant(),
+      ),
+    );
+    return order ?? Number.NaN;
+  }
+
+  /** 相手より前なら true。単位を付けると、その単位で比べる。相手を省くと現在時刻と比べる。 */
+  isBefore(other?: IntayInput, unit?: OpUnitType | null): boolean {
+    return this.#compare(other, unit) < 0;
+  }
+
+  /** 相手より後なら true。 */
+  isAfter(other?: IntayInput, unit?: OpUnitType | null): boolean {
+    return this.#compare(other, unit) > 0;
+  }
+
+  /** 相手と同じなら true。 */
+  isSame(other?: IntayInput, unit?: OpUnitType | null): boolean {
+    return this.#compare(other, unit) === 0;
+  }
+
+  /** 相手と同じか、相手より前なら true。 */
+  isSameOrBefore(other?: IntayInput, unit?: OpUnitType | null): boolean {
+    return this.#compare(other, unit) <= 0;
+  }
+
+  /** 相手と同じか、相手より後なら true。 */
+  isSameOrAfter(other?: IntayInput, unit?: OpUnitType | null): boolean {
+    return this.#compare(other, unit) >= 0;
+  }
+
+  /**
+   * `a` と `b` の間にあれば true。`a` と `b` はどちらが先でもよい。
+   *
+   * `inclusivity` の 1 文字目は `a`、2 文字目は `b` と同じときの扱い。`[` `]` なら含み、
+   * `(` `)` なら含まない。省くと `"()"`。
+   */
+  isBetween(
+    a: IntayInput,
+    b: IntayInput,
+    unit?: OpUnitType | null,
+    inclusivity?: Inclusivity | null,
+  ): boolean {
+    if (inclusivity != null && !INCLUSIVITIES.includes(inclusivity)) {
+      throw new TypeError(`intay: 両端の指定 ${String(inclusivity)} は使えません`);
+    }
+    const [open, close] = inclusivity ?? "()";
+    const toA = this.#compare(a, unit);
+    const toB = this.#compare(b, unit);
+    // NaN（不正な日時）は、どの条件も満たさない
+    return (
+      (toA === 0 ? open === "[" : true) && (toB === 0 ? close === "]" : true) && toA * toB <= 0
+    );
   }
 
   /**

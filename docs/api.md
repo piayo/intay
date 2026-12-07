@@ -168,26 +168,46 @@ intay("2026-12-04").startOf("week").format("YYYY-MM-DD");              // "2026-
 
 ## 7. 比較
 
-**未実装**
-
 | メソッド | 真になるとき |
 |---|---|
-| `isBefore(other, unit?)` | 前 |
-| `isAfter(other, unit?)` | 後 |
-| `isSame(other, unit?)` | 同じ |
-| `isSameOrBefore(other, unit?)` | 同じか前 |
-| `isSameOrAfter(other, unit?)` | 同じか後 |
-| `isBetween(a, b, unit?, inclusivity?)` | a と b の間。`inclusivity` は `"()"`（既定・両端を含まない）・`"[]"`・`"[)"`・`"(]"` |
+| `isBefore(other?, unit?)` | 前 |
+| `isAfter(other?, unit?)` | 後 |
+| `isSame(other?, unit?)` | 同じ |
+| `isSameOrBefore(other?, unit?)` | 同じか前 |
+| `isSameOrAfter(other?, unit?)` | 同じか後 |
+| `isBetween(a, b, unit?, inclusivity?)` | `a` と `b` の間 |
 
-- `other` には、インスタンスのほか、生成と同じ入力（文字列など）も渡せる
-- 単位を省くと、ミリ秒で比べる
-- 単位を付けると、両方をその単位で `startOf` してから比べる
+- 比べる相手（`other`・`a`・`b`）には、[生成](#3-生成)と同じ入力を渡せる。省くと現在時刻
+- 単位を省くか `null` を渡すと、ミリ秒まで比べる
+- 単位を付けると、両方をその単位で `startOf` してから比べる。`isSame(other, "day")` は「同じ日か」になる
 - 不正な日時が絡む比較は、常に `false`
 
 ```ts
-intay("2026-12-04 10:00").isSame("2026-12-04 23:00");                // false
-intay("2026-12-04 10:00").isSame("2026-12-04 23:00", "day");         // true
-intay("2026-12-04").isBetween("2026-12-04", "2026-12-05", "day", "[]"); // true
+intay("2026-12-04 10:00").isSame("2026-12-04 23:00");         // false
+intay("2026-12-04 10:00").isSame("2026-12-04 23:00", "day");  // true
+intay("2026-12-04 10:00").isBefore("2026-12-05", "month");    // false
+intay("2026-12-04").isSameOrAfter("2026-12-04");              // true
+```
+
+### `isBetween` の両端
+
+- `a` と `b` は、どちらが先でもよい
+- `inclusivity` は、`a`・`b` と同じときの扱いを 2 文字で決める。1 文字目が `a`、2 文字目が `b`
+
+| `inclusivity` | `a` と同じ | `b` と同じ |
+|---|---|---|
+| `"()"`（省くか `null` のとき） | 含まない | 含まない |
+| `"[]"` | 含む | 含む |
+| `"[)"` | 含む | 含まない |
+| `"(]"` | 含まない | 含む |
+
+この 4 つ以外を渡すと、`TypeError` を投げる。単位を省いて `inclusivity` だけを渡すときは、単位に `null` を渡す。
+
+```ts
+intay("2026-12-04").isBetween("2026-12-01", "2026-12-31");               // true
+intay("2026-12-04").isBetween("2026-12-04", "2026-12-31");               // false
+intay("2026-12-04").isBetween("2026-12-04", "2026-12-31", null, "[)");   // true
+intay("2026-12-04").isBetween("2026-12-04", "2026-12-05", "day", "[]");  // true
 ```
 
 ## 8. 差分
@@ -442,7 +462,7 @@ intay("2026-12-04").locale("en").format("dddd, MMMM D");  // "Friday, December 4
 |---|---|
 | `Intay` | インスタンス（クラス） |
 | `IntayStatic` | `createIntay()` が返す関数 |
-| `IntayInput` | 生成に渡せる入力 |
+| `IntayInput` | 生成と比較に渡せる入力 |
 | `IntayOptions` | `createIntay()` の設定 |
 | `LocaleName` | `"ja" \| "en"` |
 | `Unit` | 単位の正式名 |

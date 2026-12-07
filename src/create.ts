@@ -1,20 +1,8 @@
 import { toZoned } from "./input.js";
-import { Intay } from "./instance.js";
+import { Intay, type IntayInput } from "./instance.js";
 import { assertLocale } from "./locale/index.js";
 import { parse } from "./parse.js";
 import type { IntayOptions, LocaleName } from "./types.js";
-
-/**
- * `createIntay()` が返す関数に渡せる入力。
- *
- * - なし・`undefined`: 現在時刻
- * - `null`: 不正な日時
- * - 文字列: オフセットがなければローカル時刻、あればその時点（BHV-3）
- * - 数値: エポックミリ秒
- *
- * 書式を付けたときは、文字列だけを読む。ほかの入力は不正な日時になる（インスタンスは除く）。
- */
-export type IntayInput = string | number | Date | Intay | null | undefined;
 
 /** `createIntay()` が返す関数。Day.js と同じインターフェースを持つ。 */
 export interface IntayStatic {

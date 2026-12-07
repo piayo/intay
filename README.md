@@ -35,6 +35,8 @@ intay("2026-12-01").from(intay("2026-12-04"));                            // "3�
 intay.duration(90, "minutes").asHours();                                  // 1.5
 ```
 
+インスタンスは不変（ immutable ）。どの操作も新しいインスタンスを返し、元は変えない。
+
 全 API は [docs/api.md](docs/api.md)。
 
 ## Day.js からの移行

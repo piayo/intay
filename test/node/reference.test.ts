@@ -14,6 +14,7 @@ const DONE: ReadonlySet<string> = new Set([
   "set",
   "arith",
   "boundary",
+  "compare",
   "format",
   "locale",
 ]);
