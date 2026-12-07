@@ -46,8 +46,8 @@
 | 3 | 書式 | 名前を出す書式トークン（月名・曜日・午前午後）、ロケール表、書式を指定した解析 | 完了 |
 | 4 | 比較・差分 | `isBefore` などの比較、`isBetween`、`diff` | 完了 |
 | 5 | 相対時間 | `from`・`to`・`fromNow`・`toNow` | 完了 |
-| 6 | 期間 | `duration`、`as*`、`humanize`、`format`・`add` などの期間の API、インスタンスへの期間の加算、`Intl.DurationFormat` との連携 | 完了（ユーザーの確認待ち） |
-| 7 | 追加機能 | 必要と分かったものだけ。UTC・タイムゾーン・週・四半期・Temporal 型との相互変換 | 未着手 |
+| 6 | 期間 | `duration`、`as*`、`humanize`、`format`・`add` などの期間の API、インスタンスへの期間の加算、`Intl.DurationFormat` との連携 | 完了 |
+| 7 | 追加機能 | 必要と分かったものだけ。足したのは、Proxy に包んでも使えるようにすること（[API-3](decisions/api.md#api-3-インスタンスと期間はproxy-に包んでも使える)）。UTC・タイムゾーン・週・四半期・Temporal 型との相互変換は、必要が分かっていないので足していない | 完了（ユーザーの確認待ち） |
 | 8 | 置き換えの検証 | Day.js を使う実際のコードを Intay に置き換えて動かす。差の一覧、ブラウザでの確認、バンドルサイズの比較 | 未着手 |
 | 9 | リリース準備 | README・API 文書・ブラウザ対応表・CHANGELOG・CONTRIBUTING・npm 公開の設定・ライセンス | 未着手 |
 

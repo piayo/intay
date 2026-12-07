@@ -440,6 +440,11 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(BASE).toDate().getTime()),
       c((d) => d(BASE).toDate() instanceof Date),
       c((d) => d(BASE).clone().format("YYYY-MM-DD HH:mm:ss.SSS")),
+      c(
+        (d) => new Proxy(d(BASE), {}).add(1, "day").format("YYYY-MM-DD HH:mm:ss.SSS"),
+        "Proxy に包んでも使える",
+      ),
+      c((d) => d(BASE).isAfter(new Proxy(d(BASE).subtract(1, "day"), {}))),
       c((d) => d(BASE).toISOString()),
       c((d) => d(BASE).toJSON()),
       c((d) => d(BASE).unix()),

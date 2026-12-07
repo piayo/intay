@@ -128,8 +128,48 @@ function formatterOf(
   return formatter;
 }
 
-/** 期間の部分を読む。クラスの外からは、この関数を通してだけ読める。 */
-let read: (duration: Duration) => Parts | null;
+/**
+ * 期間の状態。通常のプロパティに持つ（API-3）。
+ *
+ * Proxy に包まれても、別のオブジェクトへ写されても読める。型定義には出さない。
+ */
+interface State {
+  /** 全体の長さ（ミリ秒）。`NaN` は不正な期間。 */
+  $ms: number;
+  /** 部分。期間ごとに別のオブジェクトを持つ（包む側が書き換えても、ほかの期間に響かない）。 */
+  $d: Parts;
+  /** ロケールの名前。 */
+  $L: LocaleName;
+}
+
+const stateOf = (duration: Duration): State => duration as unknown as State;
+
+/** 全体の長さ。数値でない値は、不正な期間として扱う。 */
+function msOf(duration: Duration): number {
+  const ms: unknown = stateOf(duration).$ms;
+  return typeof ms === "number" ? ms : Number.NaN;
+}
+
+const partsOf = (duration: Duration): Parts => stateOf(duration).$d;
+
+const localeOf = (duration: Duration): LocaleName => stateOf(duration).$L;
+
+/** 全体の長さから作り直す。部分は割り出す。ロケールは引き継ぐ。 */
+function withLength(self: Duration, ms: number): Duration {
+  const length = finite(ms);
+  return new Duration(length, split(length), localeOf(self));
+}
+
+/** 相手の長さ（ミリ秒）。期間ならその長さ、ほかは `duration()` と同じ規則で読む。 */
+function lengthOfInput(self: Duration, input: unknown, unit: unknown): number {
+  if (unit == null && input instanceof Duration) return msOf(input);
+  return msOf(createDuration(input, unit, localeOf(self)));
+}
+
+/** 部分の値。不正な期間なら `NaN`。`-0` は返さない。 */
+function part(self: Duration, key: Key): number {
+  return Number.isNaN(msOf(self)) ? Number.NaN : positiveZero(partsOf(self)[key]);
+}
 
 /** ISO 8601 の 1 つの欄。0 なら書かない。符号は先頭にまとめて付けるので、ここでは外す。 */
 const field = (amount: number, designator: string): string =>
@@ -137,122 +177,97 @@ const field = (amount: number, designator: string): string =>
 
 /** 期間。不変。`createIntay()` が返す関数の `duration()` で作る。 */
 export class Duration {
-  /** 全体の長さ（ミリ秒）。`NaN` は不正な期間。 */
-  readonly #ms: number;
-  readonly #parts: Parts;
-  readonly #locale: LocaleName;
-
   /** @internal 直接 new しない。`intay.duration()` を使う。 */
   constructor(ms: number, parts: Parts, locale: LocaleName) {
-    this.#ms = ms;
-    this.#parts = parts;
-    this.#locale = locale;
-  }
-
-  static {
-    read = (duration) => (Number.isNaN(duration.#ms) ? null : duration.#parts);
-  }
-
-  /** 全体の長さから作り直す。部分は割り出す。ロケールは引き継ぐ。 */
-  #withLength(ms: number): Duration {
-    const length = finite(ms);
-    return new Duration(length, split(length), this.#locale);
-  }
-
-  /** 相手の長さ（ミリ秒）。期間ならその長さ、ほかは `duration()` と同じ規則で読む。 */
-  #lengthOf(input: unknown, unit: unknown): number {
-    if (unit == null && input instanceof Duration) return input.#ms;
-    return createDuration(input, unit, this.#locale).#ms;
-  }
-
-  /** 部分の値。不正な期間なら `NaN`。`-0` は返さない。 */
-  #part(key: Key): number {
-    return Number.isNaN(this.#ms) ? Number.NaN : positiveZero(this.#parts[key]);
+    const state = stateOf(this);
+    state.$ms = ms;
+    state.$d = { ...parts };
+    state.$L = locale;
   }
 
   /** 期間全体をミリ秒で表した数。不正な期間なら `NaN`（ほかの `as*` も同じ）。 */
   asMilliseconds(): number {
-    return this.#ms;
+    return msOf(this);
   }
 
   /** 期間全体を秒で表した数。 */
   asSeconds(): number {
-    return this.#ms / LENGTHS.seconds;
+    return msOf(this) / LENGTHS.seconds;
   }
 
   /** 期間全体を分で表した数。 */
   asMinutes(): number {
-    return this.#ms / LENGTHS.minutes;
+    return msOf(this) / LENGTHS.minutes;
   }
 
   /** 期間全体を時間で表した数。 */
   asHours(): number {
-    return this.#ms / LENGTHS.hours;
+    return msOf(this) / LENGTHS.hours;
   }
 
   /** 期間全体を日で表した数。1 日は 24 時間。 */
   asDays(): number {
-    return this.#ms / LENGTHS.days;
+    return msOf(this) / LENGTHS.days;
   }
 
   /** 期間全体を週で表した数。 */
   asWeeks(): number {
-    return this.#ms / LENGTHS.weeks;
+    return msOf(this) / LENGTHS.weeks;
   }
 
   /** 期間全体を月で表した数。1 か月は 365 日の 12 分の 1。 */
   asMonths(): number {
-    return this.#ms / LENGTHS.months;
+    return msOf(this) / LENGTHS.months;
   }
 
   /** 期間全体を年で表した数。1 年は 365 日。 */
   asYears(): number {
-    return this.#ms / LENGTHS.years;
+    return msOf(this) / LENGTHS.years;
   }
 
   /** ミリ秒の部分。全体の長さから求める（1000 で割った余り）。 */
   milliseconds(): number {
-    return positiveZero(this.#ms % LENGTHS.seconds);
+    return positiveZero(msOf(this) % LENGTHS.seconds);
   }
 
   /** 秒の部分。 */
   seconds(): number {
-    return this.#part("seconds");
+    return part(this, "seconds");
   }
 
   /** 分の部分。 */
   minutes(): number {
-    return this.#part("minutes");
+    return part(this, "minutes");
   }
 
   /** 時の部分。 */
   hours(): number {
-    return this.#part("hours");
+    return part(this, "hours");
   }
 
   /** 日の部分。 */
   days(): number {
-    return this.#part("days");
+    return part(this, "days");
   }
 
   /** 全体の長さを週で数えて、0 の方向へ切り捨てた数。部分ではない。 */
   weeks(): number {
-    return positiveZero(Math.trunc(this.#ms / LENGTHS.weeks));
+    return positiveZero(Math.trunc(msOf(this) / LENGTHS.weeks));
   }
 
   /** 月の部分。 */
   months(): number {
-    return this.#part("months");
+    return part(this, "months");
   }
 
   /** 年の部分。 */
   years(): number {
-    return this.#part("years");
+    return part(this, "years");
   }
 
   /** 期間全体を、名前で指定した単位で表した数。`as("hours")` は `asHours()` と同じ。 */
   as(unit: OpUnitType): number {
-    return this.#ms / LENGTHS[KEYS[normalizeUnit(unit)]];
+    return msOf(this) / LENGTHS[KEYS[normalizeUnit(unit)]];
   }
 
   /** 部分を、名前で指定して取る。`get("hours")` は `hours()` と同じ。 */
@@ -260,12 +275,12 @@ export class Duration {
     const key = KEYS[normalizeUnit(unit)];
     if (key === "milliseconds") return this.milliseconds();
     if (key === "weeks") return this.weeks();
-    return this.#part(key);
+    return part(this, key);
   }
 
   /** `asMilliseconds()` と同じ。数として使うと、ミリ秒の長さになる。 */
   valueOf(): number {
-    return this.#ms;
+    return msOf(this);
   }
 
   /**
@@ -274,17 +289,17 @@ export class Duration {
    * 結果の部分は、全体の長さから割り出す。
    */
   add(input?: number | DurationParts | Duration, unit?: OpUnitType): Duration {
-    return this.#withLength(this.#ms + this.#lengthOf(input, unit));
+    return withLength(this, msOf(this) + lengthOfInput(this, input, unit));
   }
 
   /** 長さを引いた新しい期間を返す。 */
   subtract(input?: number | DurationParts | Duration, unit?: OpUnitType): Duration {
-    return this.#withLength(this.#ms - this.#lengthOf(input, unit));
+    return withLength(this, msOf(this) - lengthOfInput(this, input, unit));
   }
 
   /** 同じ長さ・同じ部分・同じロケールの別の期間。 */
   clone(): Duration {
-    return new Duration(this.#ms, this.#parts, this.#locale);
+    return new Duration(msOf(this), partsOf(this), localeOf(this));
   }
 
   /** この期間のロケールを返す。 */
@@ -292,9 +307,9 @@ export class Duration {
   /** ロケールだけを変えた新しい期間を返す。対応していない名前は `TypeError`。 */
   locale(name: LocaleName): Duration;
   locale(name?: LocaleName): LocaleName | Duration {
-    if (name === undefined) return this.#locale;
+    if (name === undefined) return localeOf(this);
     assertLocale(name);
-    return new Duration(this.#ms, this.#parts, name);
+    return new Duration(msOf(this), partsOf(this), name);
   }
 
   /**
@@ -304,8 +319,8 @@ export class Duration {
    * `D` は、週を日に直して足す。不正な期間なら `Invalid Date`。
    */
   format(template?: string): string {
-    if (Number.isNaN(this.#ms)) return INVALID_DATE;
-    const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = this.#parts;
+    if (Number.isNaN(msOf(this))) return INVALID_DATE;
+    const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = partsOf(this);
     const values: Readonly<Record<string, number>> = {
       Y: years,
       M: months,
@@ -338,10 +353,10 @@ export class Duration {
       );
     }
     // オプションの誤りは、期間が不正でも知らせる
-    const formatter = formatterOf(this.#locale, options);
-    if (Number.isNaN(this.#ms)) return INVALID_DATE;
-    const whole = Object.values(this.#parts).every((value) => Number.isInteger(value));
-    return formatter.format(whole ? this.#parts : split(Math.trunc(this.#ms)));
+    const formatter = formatterOf(localeOf(this), options);
+    if (Number.isNaN(msOf(this))) return INVALID_DATE;
+    const whole = Object.values(partsOf(this)).every((value) => Number.isInteger(value));
+    return formatter.format(whole ? partsOf(this) : split(Math.trunc(msOf(this))));
   }
 
   /**
@@ -352,7 +367,11 @@ export class Duration {
    * 不正な期間なら `Invalid Date`。
    */
   humanize(withSuffix?: boolean): string {
-    const text = relativeTime((unit) => this.#ms / LENGTHS[KEYS[unit]], this.#locale, !withSuffix);
+    const text = relativeTime(
+      (unit) => msOf(this) / LENGTHS[KEYS[unit]],
+      localeOf(this),
+      !withSuffix,
+    );
     return text ?? INVALID_DATE;
   }
 
@@ -361,20 +380,20 @@ export class Duration {
    * 不正な期間なら `RangeError` を投げる。
    */
   toISOString(): string {
-    if (Number.isNaN(this.#ms)) throw new RangeError("intay: 不正な期間は ISO 8601 にできません");
-    const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = this.#parts;
+    if (Number.isNaN(msOf(this))) throw new RangeError("intay: 不正な期間は ISO 8601 にできません");
+    const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = partsOf(this);
     // 秒は、ミリ秒を足して小数 3 桁に丸める
     const wholeSeconds =
       milliseconds === 0 ? seconds : Math.round((seconds + milliseconds / 1000) * 1000) / 1000;
     const date = field(years, "Y") + field(months, "M") + field(days + weeks * 7, "D");
     const time = field(hours, "H") + field(minutes, "M") + field(wholeSeconds, "S");
     if (date === "" && time === "") return "P0D";
-    return `${this.#ms < 0 ? "-" : ""}P${date}${time === "" ? "" : `T${time}`}`;
+    return `${msOf(this) < 0 ? "-" : ""}P${date}${time === "" ? "" : `T${time}`}`;
   }
 
   /** `toISOString()` と同じ。不正な期間なら `null`。 */
   toJSON(): string | null {
-    return Number.isNaN(this.#ms) ? null : this.toISOString();
+    return Number.isNaN(msOf(this)) ? null : this.toISOString();
   }
 }
 
@@ -385,8 +404,8 @@ export class Duration {
 export function addendsOf(
   duration: Duration,
 ): readonly (readonly [NormalizedUnit, number])[] | null {
-  const parts = read(duration);
-  if (parts === null) return null;
+  if (Number.isNaN(msOf(duration))) return null;
+  const parts = partsOf(duration);
   return [
     ["year", parts.years],
     ["month", parts.months],

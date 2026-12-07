@@ -5,6 +5,8 @@
 ## 1. 内部表現
 
 - インスタンスは `Temporal.ZonedDateTime | null` を 1 つと、ロケールを持つ。`null` は不正な日時（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
+- 状態は、通常のプロパティに数値と文字列で持つ（インスタンスは `$ms`・`$L`、期間は `$ms`・`$d`・`$L`）。`ZonedDateTime` は、その控えとして private なフィールドに持つ。Proxy に包まれたものや写しには控えがないので、`$ms` から作り直す（[API-3](decisions/api.md#api-3-インスタンスと期間はproxy-に包んでも使える)）
+- クラスに private なメソッドは置かない。`this` を受け取るモジュール内の関数にする（Proxy 越しに呼べるようにするため）
 - 精度はミリ秒。生成のときにミリ秒より下を切り捨てる
 - 期間は、全体の長さ（ミリ秒）と部分を数値で持つ。`Temporal.Duration` は包まない（[BHV-10](decisions/behavior.md#bhv-10-期間の持ち方)）
 
@@ -88,5 +90,5 @@ src/
 | Day.js との突き合わせ | `example/cases.ts` | `pnpm dev` で結果を並べて見る。同じ事例を `test/node/reference.test.ts` でも回す。実装が済んだ分類は全件の一致を、ほかの分類は「不一致」がないことを確かめる |
 
 - タイムゾーンは Vitest の `env.TZ` で固定する。Temporal と Intl の両方に効くことを、`timezone.test.ts` で確かめている
-- 必ず確かめるケース: 月末、うるう年、年末年始、0 時付近、夏時間、不正な日時、各書式トークン、ロケール、比較の単位、期間
+- 必ず確かめるケース: 月末、うるう年、年末年始、0 時付近、夏時間、不正な日時、各書式トークン、ロケール、比較の単位、期間、Proxy に包んだインスタンスと期間
 - Day.js と結果が違うときは、無条件に合わせない。理由を確かめて仕様を決める。決まったら [api.md](api.md) に、決まるまでは [compatibility.md](compatibility.md) の「未決の挙動」に書く

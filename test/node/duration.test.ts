@@ -281,10 +281,6 @@ describe("期間は不変", () => {
     expect(d.hours()).toBe(1);
     expect(d.asMinutes()).toBe(90);
   });
-
-  test("部分を公開する欄はない", () => {
-    expect(Object.keys(intay.duration(90, "minutes"))).toEqual([]);
-  });
 });
 
 /** Day.js と比べる長さ（ミリ秒）。0・負・端数・月と年の境を含む。 */
