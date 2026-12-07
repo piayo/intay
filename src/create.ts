@@ -53,6 +53,6 @@ export function createIntay(options: IntayOptions): IntayStatic {
   return Object.assign(intay, {
     locale: (): LocaleName => locale,
     duration: (input?: number | DurationParts, unit?: OpUnitType): Duration =>
-      createDuration(input, unit),
+      createDuration(input, unit, locale),
   });
 }

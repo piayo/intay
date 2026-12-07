@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { dayjs } from "../../example/reference.js";
 import intay, { createIntay, Duration, type DurationParts } from "../../src/index.js";
 
@@ -394,4 +394,155 @@ describe("Day.js と同じ結果", () => {
       expect(mine.toISOString(), label).toBe(theirs.toISOString());
     }
   });
+});
+
+describe("humanize", () => {
+  const ja = createIntay({ locale: "ja" });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("長さを言い表す。既定では前・後を付けない", () => {
+    expect(ja.duration(90, "minutes").humanize()).toBe("2時間");
+    expect(ja.duration(-90, "minutes").humanize()).toBe("2時間");
+    expect(ja.duration(3, "days").humanize()).toBe("3日");
+    expect(intay.duration(90, "minutes").humanize()).toBe("2 hours");
+    expect(intay.duration(1, "hour").humanize()).toBe("an hour");
+    expect(intay.duration({ hours: 1, minutes: 30 }).humanize()).toBe("2 hours");
+  });
+
+  test("withSuffix が真なら、正の長さは後、0 と負の長さは前", () => {
+    expect(ja.duration(90, "minutes").humanize(true)).toBe("2時間後");
+    expect(ja.duration(-90, "minutes").humanize(true)).toBe("2時間前");
+    expect(ja.duration(0).humanize(true)).toBe("数秒前");
+    expect(ja.duration(1).humanize(true)).toBe("数秒後");
+    expect(intay.duration(90, "minutes").humanize(true)).toBe("in 2 hours");
+    expect(intay.duration(-90, "minutes").humanize(true)).toBe("2 hours ago");
+    expect(ja.duration(90, "minutes").humanize(false)).toBe("2時間");
+    const loose = ja.duration(90, "minutes") as unknown as { humanize(suffix: unknown): string };
+    expect(loose.humanize(1)).toBe("2時間後");
+    expect(loose.humanize(0)).toBe("2時間");
+    expect(loose.humanize(null)).toBe("2時間");
+  });
+
+  test.each([
+    [0, "数秒"],
+    [44.5 * SECOND - 1, "数秒"],
+    [44.5 * SECOND, "1分"],
+    [90 * SECOND - 1, "1分"],
+    [90 * SECOND, "2分"],
+    [44.5 * MINUTE - 1, "44分"],
+    [44.5 * MINUTE, "1時間"],
+    [90 * MINUTE - 1, "1時間"],
+    [90 * MINUTE, "2時間"],
+    [21.5 * HOUR - 1, "21時間"],
+    [21.5 * HOUR, "1日"],
+    [36 * HOUR - 1, "1日"],
+    [36 * HOUR, "2日"],
+    [25.5 * DAY - 1, "25日"],
+    [25.5 * DAY, "1ヶ月"],
+    [45.5 * DAY - 1, "1ヶ月"],
+    // 45.5 日は 1.4959 か月。1.5 か月（45.625 日）から 2ヶ月
+    [45.5 * DAY, "1ヶ月"],
+    [45.625 * DAY - 1, "1ヶ月"],
+    [45.625 * DAY, "2ヶ月"],
+    [46 * DAY, "2ヶ月"],
+    [319 * DAY, "10ヶ月"],
+    [320 * DAY, "1年"],
+    [547 * DAY, "1年"],
+    [548 * DAY, "2年"],
+    [3650 * DAY, "10年"],
+  ] as const)("%d ミリ秒", (ms, expected) => {
+    expect(ja.duration(ms).humanize()).toBe(expected);
+    expect(ja.duration(-ms).humanize()).toBe(expected);
+  });
+
+  test("月と年は固定長で数える", () => {
+    expect(ja.duration(1, "month").humanize()).toBe("1ヶ月");
+    expect(ja.duration(10, "months").humanize()).toBe("10ヶ月");
+    expect(ja.duration(11, "months").humanize()).toBe("1年");
+    expect(ja.duration(17, "months").humanize()).toBe("1年");
+    expect(ja.duration(18, "months").humanize()).toBe("2年");
+    expect(ja.duration(1, "year").humanize()).toBe("1年");
+    expect(ja.duration({ years: 2, months: 6 }).humanize()).toBe("3年");
+  });
+
+  test("現在時刻によらず、同じ結果になる（BHV-10）", () => {
+    vi.useFakeTimers();
+    const results = new Set<string>();
+    // 月の長さと夏時間の境が違う日を、1 年ぶん回る
+    for (let day = 0; day < 365; day += 3) {
+      vi.setSystemTime(new Date(2026, 0, 1 + day, 23, 59, 59, 999));
+      results.add(
+        [46 * DAY, 319 * DAY, 548 * DAY, 90 * MINUTE, 36 * HOUR, 25.5 * DAY]
+          .map((ms) => intay.duration(ms).humanize(true))
+          .join(" / "),
+      );
+    }
+    expect([...results]).toEqual([
+      "in 2 months / in 10 months / in 2 years / in 2 hours / in 2 days / in a month",
+    ]);
+  });
+
+  test("作った関数のロケールで言い表す", () => {
+    expect(ja.duration(1, "day").humanize()).toBe("1日");
+    expect(intay.duration(1, "day").humanize()).toBe("a day");
+  });
+
+  test("不正な期間は Invalid Date", () => {
+    expect(ja.duration(Number.NaN).humanize()).toBe("Invalid Date");
+    expect(ja.duration(Number.NaN).humanize(true)).toBe("Invalid Date");
+    expect(intay.duration(Number.POSITIVE_INFINITY).humanize()).toBe("Invalid Date");
+  });
+
+  test.each(["ja", "en"] as const)(
+    "Day.js と同じ結果（%s）: 月と年の境から離れた長さ",
+    (locale) => {
+      // Day.js は「今 + 期間」を今から見て言い表す。時計を止め、夏時間の境が前後 45 日にない日で比べる
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 6, 17, 12, 0, 0, 0));
+      dayjs.locale(locale);
+      const mine = createIntay({ locale });
+      const lengths = [
+        0,
+        1,
+        44 * SECOND,
+        44.5 * SECOND,
+        89.5 * SECOND,
+        90 * SECOND,
+        44 * MINUTE,
+        44.5 * MINUTE,
+        90 * MINUTE - 1,
+        90 * MINUTE,
+        21 * HOUR,
+        21.5 * HOUR,
+        36 * HOUR - 1,
+        36 * HOUR,
+        3 * DAY,
+        25 * DAY,
+        25.5 * DAY - 1,
+        25.5 * DAY,
+        30 * DAY,
+        45 * DAY,
+        60 * DAY,
+        100 * DAY,
+        210 * DAY,
+        300 * DAY,
+        400 * DAY,
+        700 * DAY,
+        1000 * DAY,
+        4000 * DAY,
+      ];
+      for (const length of lengths) {
+        for (const ms of [length, -length]) {
+          for (const withSuffix of [false, true]) {
+            expect(mine.duration(ms).humanize(withSuffix), `${ms} ${withSuffix}`).toBe(
+              dayjs.duration(ms).humanize(withSuffix),
+            );
+          }
+        }
+      }
+    },
+  );
 });

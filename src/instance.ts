@@ -1,4 +1,4 @@
-import { DEFAULT_TEMPLATE, format } from "./format.js";
+import { DEFAULT_TEMPLATE, format, INVALID_DATE } from "./format.js";
 import { fromEpochMilliseconds, orInvalid, toZoned } from "./input.js";
 import { assertLocale } from "./locale/index.js";
 import { relativeTime } from "./relative.js";
@@ -208,9 +208,6 @@ function diff(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime, unit: Normal
       return (a.epochMilliseconds - b.epochMilliseconds) / MILLISECONDS[unit];
   }
 }
-
-/** 不正な日時を文字列にしたもの。 */
-const INVALID_DATE = "Invalid Date";
 
 /** `from` から見た `to` を言い表す（BHV-9）。どちらかが不正なら `Invalid Date`。 */
 function relative(

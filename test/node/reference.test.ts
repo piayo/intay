@@ -18,6 +18,7 @@ const DONE: ReadonlySet<string> = new Set([
   "diff",
   "format",
   "relative",
+  "duration",
   "locale",
   "dst",
   "invalid",

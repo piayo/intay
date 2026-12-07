@@ -2,9 +2,11 @@
  * 期間（BHV-10）。
  *
  * 全体の長さ（ミリ秒）と、部分（年・月・日・時・分・秒・ミリ秒）の 2 つを持つ。
- * 年と月は固定長で数える。暦の上の日付には結び付かない。
+ * 年と月は固定長で数える。暦の上の日付にも、現在時刻にも結び付かない。
  */
-import type { OpUnitType } from "./types.js";
+import { INVALID_DATE } from "./format.js";
+import { relativeTime } from "./relative.js";
+import type { LocaleName, OpUnitType } from "./types.js";
 import { normalizeUnit, type NormalizedUnit } from "./units.js";
 
 const DAY = 86_400_000;
@@ -99,11 +101,13 @@ export class Duration {
   /** 全体の長さ（ミリ秒）。`NaN` は不正な期間。 */
   readonly #ms: number;
   readonly #parts: Parts;
+  readonly #locale: LocaleName;
 
   /** @internal 直接 new しない。`intay.duration()` を使う。 */
-  constructor(ms: number, parts: Parts) {
+  constructor(ms: number, parts: Parts, locale: LocaleName) {
     this.#ms = ms;
     this.#parts = parts;
+    this.#locale = locale;
   }
 
   /** 部分の値。不正な期間なら `NaN`。`-0` は返さない。 */
@@ -192,6 +196,18 @@ export class Duration {
   }
 
   /**
+   * 長さを言い表す（`2時間`）。相対時間と同じ表を使う（BHV-9）。
+   *
+   * 期間そのものの長さだけで決まる。現在時刻は見ない（BHV-10）。
+   * `withSuffix` が真なら、「前」「後」を付ける。正の長さは「後」、0 と負の長さは「前」。
+   * 不正な期間なら `Invalid Date`。
+   */
+  humanize(withSuffix?: boolean): string {
+    const text = relativeTime((unit) => this.#ms / LENGTHS[KEYS[unit]], this.#locale, !withSuffix);
+    return text ?? INVALID_DATE;
+  }
+
+  /**
    * ISO 8601 の期間（`PT1H30M`）。部分から作る。週は日に直す。長さが 0 なら `P0D`。
    * 不正な期間なら `RangeError` を投げる。
    */
@@ -217,16 +233,16 @@ export class Duration {
  *
  * 有限の数にならない長さは、不正な期間にする。
  */
-export function createDuration(input: unknown, unit: unknown): Duration {
+export function createDuration(input: unknown, unit: unknown, locale: LocaleName): Duration {
   const invalid = (ms: number) => (Number.isFinite(ms) ? ms : Number.NaN);
   if (unit != null) {
     const ms = invalid(Number(input) * LENGTHS[KEYS[normalizeUnit(unit as OpUnitType)]]);
-    return new Duration(ms, split(ms));
+    return new Duration(ms, split(ms), locale);
   }
-  if (input === undefined) return new Duration(0, ZERO);
+  if (input === undefined) return new Duration(0, ZERO, locale);
   if (typeof input === "number") {
     const ms = invalid(input);
-    return new Duration(ms, split(ms));
+    return new Duration(ms, split(ms), locale);
   }
   // 配列・Date・期間などは受けない。黙って長さ 0 にしない
   const plain =
@@ -235,5 +251,5 @@ export function createDuration(input: unknown, unit: unknown): Duration {
     Object.getPrototypeOf(input) === Object.prototype;
   if (!plain) throw new TypeError("intay: 期間は、数値かオブジェクトから作ります");
   const { ms, parts } = fromObject(input);
-  return new Duration(invalid(ms), parts);
+  return new Duration(invalid(ms), parts, locale);
 }

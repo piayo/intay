@@ -429,7 +429,7 @@ intay("2027-01-19").from("2026-12-04");  // "2ヶ月後"
 |---|---|
 | `asMilliseconds()` `asSeconds()` `asMinutes()` `asHours()` `asDays()` `asWeeks()` `asMonths()` `asYears()` | 期間全体をその単位で表した数 |
 | `milliseconds()` `seconds()` `minutes()` `hours()` `days()` `weeks()` `months()` `years()` | その単位の部分 |
-| `humanize(withSuffix?)` | **未実装**。相対時間と同じ言い表し（[§11](#11-相対時間)） |
+| `humanize(withSuffix?)` | 長さの言い表し（[§12.3](#123-humanize)） |
 | `toISOString()` | ISO 8601 の期間（`PT1H30M`） |
 
 ```ts
@@ -438,7 +438,6 @@ intay.duration(90, "minutes").hours();         // 1
 intay.duration(90, "minutes").minutes();       // 30
 intay.duration(90, "minutes").toISOString();   // "PT1H30M"
 intay.duration(90, "minutes").humanize();      // "2時間"
-intay.duration(-90, "minutes").humanize(true); // "2時間前"
 ```
 
 ### 12.1 長さと部分
@@ -477,13 +476,29 @@ intay.duration(1500).toISOString();                     // "PT1.5S"
 intay.duration(-90, "minutes").toISOString();           // "-PT1H30M"
 ```
 
-### 12.3 不正な期間
+### 12.3 `humanize()`
+
+長さを、相対時間と同じ表（[§11](#11-相対時間)）で言い表す。言葉は、期間を作った関数のロケールで決まる。
+
+- 期間そのものの長さだけで決まる。現在時刻は見ない。月と年は、[§12.1](#121-長さと部分) の固定の長さで数える
+- 既定では「前」「後」を付けない。`withSuffix` に `true` を渡すと付ける。正の長さは「後」、0 と負の長さは「前」
+
+```ts
+intay.duration(90, "minutes").humanize();       // "2時間"
+intay.duration(90, "minutes").humanize(true);   // "2時間後"
+intay.duration(-90, "minutes").humanize(true);  // "2時間前"
+intay.duration(46, "days").humanize();          // "2ヶ月"
+intay.duration(18, "months").humanize();        // "2年"
+```
+
+### 12.4 不正な期間
 
 長さが有限の数にならないとき（`NaN`・`Infinity`）は、不正な期間になる。不正な日時どうしの `diff` を渡したときなど。
 
 | 操作 | 結果 |
 |---|---|
 | `as*`・部分 | `NaN` |
+| `humanize()` | `"Invalid Date"` |
 | `toISOString()` | `RangeError` を投げる |
 
 ## 13. ロケール

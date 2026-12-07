@@ -10,6 +10,9 @@ import type { LocaleName } from "./types.js";
 const TOKENS =
   /\[([^\]]+)\]|YYYY|YY|M{1,4}|D{1,2}|d{1,4}|H{1,2}|h{1,2}|m{1,2}|s{1,2}|SSS|Z{1,2}|A|a/g;
 
+/** 不正な日時と不正な期間を、文字列にしたもの。 */
+export const INVALID_DATE = "Invalid Date";
+
 /** テンプレートを省いたときの書式。 */
 export const DEFAULT_TEMPLATE = "YYYY-MM-DDTHH:mm:ssZ";
 
