@@ -162,12 +162,58 @@ function endOf(zdt: Temporal.ZonedDateTime, unit: NormalizedUnit): Temporal.Zone
   }
 }
 
+/** 時計の時刻を、エポックミリ秒と同じ物差しで数えた値。 */
+function wallMilliseconds(zdt: Temporal.ZonedDateTime): number {
+  return zdt.epochMilliseconds + zdt.offsetNanoseconds / 1_000_000;
+}
+
+/**
+ * `a - b` を月で数える（BHV-8）。`add` と対になる: `b` に n か月足して `a` になるなら n。
+ *
+ * 1. 年と月の欄だけから、暦の月数を出す
+ * 2. 片方にその月数を足した日時（月末は丸める）を基準にして、もう片方とのずれを出す
+ * 3. ずれを、基準からずれの向きへ 1 か月ぶんの長さで割って、端数にする
+ *
+ * 足すのは、日の大きいほうにする。月末が丸められて、1/31 と 2/28 の差がちょうど 1 か月になる。
+ */
+function monthsBetween(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): number {
+  if (a.day < b.day) return -monthsBetween(b, a);
+  const whole = (b.year - a.year) * 12 + (b.month - a.month);
+  const anchor = a.add({ months: whole }).epochMilliseconds;
+  const rest = b.epochMilliseconds - anchor;
+  const next = a.add({ months: whole + (rest < 0 ? -1 : 1) }).epochMilliseconds;
+  return -(whole + rest / Math.abs(next - anchor));
+}
+
+/**
+ * `a - b` を単位で数える。端数も返す（BHV-8）。
+ *
+ * - 年と月: 暦で数える。年は月の 12 分の 1
+ * - 週と日: 時計の時刻の差で数える。夏時間の日も 1 日は 1 日
+ * - 時以下: 経過時間で数える
+ */
+function diff(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime, unit: NormalizedUnit): number {
+  switch (unit) {
+    case "year":
+      return monthsBetween(a, b) / 12;
+    case "month":
+      return monthsBetween(a, b);
+    case "week":
+      return (wallMilliseconds(a) - wallMilliseconds(b)) / 604_800_000;
+    case "day":
+    case "date":
+      return (wallMilliseconds(a) - wallMilliseconds(b)) / 86_400_000;
+    default:
+      return (a.epochMilliseconds - b.epochMilliseconds) / MILLISECONDS[unit];
+  }
+}
+
 /** `isBetween` の両端の指定。1 文字目が `a`、2 文字目が `b`。`[` `]` は含む、`(` `)` は含まない。 */
 const INCLUSIVITIES = ["()", "[]", "[)", "(]"] as const;
 type Inclusivity = (typeof INCLUSIVITIES)[number];
 
 /**
- * 生成と比較に渡せる入力。
+ * 生成・比較・`diff` に渡せる入力。
  *
  * - なし・`undefined`: 現在時刻
  * - `null`: 不正な日時
@@ -336,6 +382,11 @@ export class Intay {
     return this.#map((zdt) => endOf(zdt, normalized));
   }
 
+  /** 比べる相手の日時。インスタンスならその日時、ほかは生成と同じ規則で読む。 */
+  static #zdtOf(input: IntayInput): Temporal.ZonedDateTime | null {
+    return input instanceof Intay ? input.#zdt : toZoned(input);
+  }
+
   /**
    * 相手と比べる（BHV-7）。前なら負、同じなら 0、後なら正。比べられないときは `NaN`。
    *
@@ -345,7 +396,7 @@ export class Intay {
     // 単位の名前は、不正な日時でも確かめる
     const normalized = unit == null ? "millisecond" : normalizeUnit(unit);
     const self = this.#zdt;
-    const that = other instanceof Intay ? other.#zdt : toZoned(other);
+    const that = Intay.#zdtOf(other);
     if (self === null || that === null) return Number.NaN;
     // 表せる範囲の端では、startOf が範囲の外に出ることがある
     const order = orInvalid(() =>
@@ -401,9 +452,26 @@ export class Intay {
     const toA = this.#compare(a, unit);
     const toB = this.#compare(b, unit);
     // NaN（不正な日時）は、どの条件も満たさない
-    return (
-      (toA === 0 ? open === "[" : true) && (toB === 0 ? close === "]" : true) && toA * toB <= 0
-    );
+    return (toA !== 0 || open === "[") && (toB !== 0 || close === "]") && toA * toB <= 0;
+  }
+
+  /**
+   * 相手との差（`this - other`）を、単位で数える。単位を省くとミリ秒。相手を省くと現在時刻。
+   *
+   * 0 の方向へ切り捨てた整数を返す。`float` が真なら、端数も返す。
+   * 不正な日時が絡むと `NaN`。
+   */
+  diff(other?: IntayInput, unit?: OpUnitType | null, float?: boolean): number {
+    // 単位の名前は、不正な日時でも確かめる
+    const normalized = unit == null ? "millisecond" : normalizeUnit(unit);
+    const self = this.#zdt;
+    const that = Intay.#zdtOf(other);
+    if (self === null || that === null) return Number.NaN;
+    // 表せる範囲の端では、月を足した日時が範囲の外に出ることがある
+    const value = orInvalid(() => diff(self, that, normalized)) ?? Number.NaN;
+    const result = float ? value : Math.trunc(value);
+    // -0 は返さない
+    return result === 0 ? 0 : result;
   }
 
   /**

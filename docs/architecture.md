@@ -29,7 +29,7 @@ src/
 ├── index.ts       # 公開する名前と default export（済）
 ├── create.ts      # createIntay()（済）
 ├── input.ts       # 入力 → ZonedDateTime | null（済）
-├── instance.ts    # Intay クラス: 取得・設定・算術・境界・比較・diff・変換（一部済）
+├── instance.ts    # Intay クラス: 取得・設定・算術・境界・比較・diff・変換（済）
 ├── types.ts       # 公開する型（済）
 ├── units.ts       # 単位名の正規化（済）
 ├── format.ts      # 書式テンプレートの出力（済）
@@ -54,6 +54,7 @@ src/
 | 設定 | `PlainDateTime` の上で差を足してから、`ZonedDateTime` に戻す。同じ日の中の変更は `with()` で戻し、今のオフセットを保つ |
 | 境界 | 日以上の `startOf` は、`PlainDate` を丸めてから `toZonedDateTime()` でその日の最初の時点にする。`endOf` は次の境界から 1 ミリ秒引く。時以下は `with()` で下の欄を 0 または最大にする |
 | 比較 | 両方を `startOf(unit)` してから、時点を比べる（[BHV-7](decisions/behavior.md#bhv-7-比較の規則)）。単位がなければ、ミリ秒の `startOf`（何もしない）になる。比べた結果は負・0・正の数で持ち、不正な日時は `NaN` にする。`NaN` との比較はどれも偽になるので、不正な日時の分岐が要らない |
+| 差分 | 時以下は `epochMilliseconds` の差、日と週はそれにオフセットの差を足したものを、単位の長さで割る。月と年は、`ZonedDateTime.add()` で月を足した日時を基準にして数える（[BHV-8](decisions/behavior.md#bhv-8-差分の数え方)）。Temporal の `until()` は使わない |
 | 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
 | 書式を指定した解析 | 書式を、数字を読むトークンと、読み飛ばす文字数の並びにしてから、入力に左から当てる。厳密なときは、書式の出力と入力を比べる |
 | ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から 1 度だけ作る（[BHV-5](decisions/behavior.md#bhv-5-月名曜日午前午後は-intl-から作る)）。名前を出すトークンを初めて使ったときに作る |

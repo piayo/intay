@@ -15,8 +15,11 @@ const DONE: ReadonlySet<string> = new Set([
   "arith",
   "boundary",
   "compare",
+  "diff",
   "format",
   "locale",
+  "dst",
+  "invalid",
 ]);
 
 describe.each(["ja", "en"] as const)("Day.js との突き合わせ（%s）", (locale) => {
