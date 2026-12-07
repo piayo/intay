@@ -103,6 +103,31 @@ const DEFAULT_TEMPLATE = "YYYY-MM-DDTHH:mm:ss";
 
 const pad = (value: number, length: number): string => String(value).padStart(length, "0");
 
+/** `Intl.DurationFormat` の置き場。ロケールとオプションの組ごとに 1 つ持つ（作るのは、出力の約 3 倍かかる。実測）。 */
+const formatters = new Map<string, Intl.DurationFormat>();
+/** 置き場の上限。超えたら空にする（オプションを毎回変える使い方で、増え続けないようにする）。 */
+const MAX_FORMATTERS = 50;
+
+function formatterOf(
+  locale: LocaleName,
+  options: Intl.DurationFormatOptions | undefined,
+): Intl.DurationFormat {
+  // 鍵は、欄の名前・値の型・値の文字列。JSON にすると NaN と null を取り違えるので、自分で並べる
+  const entries: string[] = [locale];
+  for (const name in options) {
+    const value: unknown = options[name as keyof Intl.DurationFormatOptions];
+    entries.push(name, typeof value, String(value));
+  }
+  const key = JSON.stringify(entries);
+  let formatter = formatters.get(key);
+  if (formatter === undefined) {
+    formatter = new Intl.DurationFormat(locale, options);
+    if (formatters.size >= MAX_FORMATTERS) formatters.clear();
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** 期間の部分を読む。クラスの外からは、この関数を通してだけ読める。 */
 let read: (duration: Duration) => Parts | null;
 
@@ -293,6 +318,30 @@ export class Duration {
     return (template || DEFAULT_TEMPLATE).replace(TOKENS, (token: string, escaped?: string) =>
       escaped === undefined ? pad(values[token.charAt(0)] ?? 0, token.length) : escaped,
     );
+  }
+
+  /**
+   * 部分を、`Intl.DurationFormat` で文字列にする（`1 時間 30 分`）。ロケールは、この期間のもの（BHV-11）。
+   *
+   * `options` は `Intl.DurationFormat` にそのまま渡す（`{ style: "long" }` など）。
+   * 小数の欄があるときは、全体の長さ（ミリ秒より下は切り捨て）から割り出した部分を出す。
+   * 不正な期間なら `Invalid Date`。
+   */
+  toLocaleString(options?: Intl.DurationFormatOptions): string {
+    // 標準の toLocaleString(locales, options) と取り違えて、ロケールを渡した呼び出しを通さない
+    if (
+      options !== undefined &&
+      (typeof options !== "object" || options === null || Array.isArray(options))
+    ) {
+      throw new TypeError(
+        "intay: toLocaleString にはオプションのオブジェクトだけを渡せます。ロケールは locale(name) で変えます",
+      );
+    }
+    // オプションの誤りは、期間が不正でも知らせる
+    const formatter = formatterOf(this.#locale, options);
+    if (Number.isNaN(this.#ms)) return INVALID_DATE;
+    const whole = Object.values(this.#parts).every((value) => Number.isInteger(value));
+    return formatter.format(whole ? this.#parts : split(Math.trunc(this.#ms)));
   }
 
   /**

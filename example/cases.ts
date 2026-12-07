@@ -665,6 +665,10 @@ export const CATEGORIES: readonly Category[] = [
         "対応していないロケール名は TypeError（Day.js は今のロケールのまま）",
       ),
       differs(
+        (d) => d.duration(90, "minutes").toLocaleString(),
+        "Intl.DurationFormat で文字列にする（Intay 独自。Day.js には専用のものがない）",
+      ),
+      differs(
         (d) => d.duration(Number.NaN).humanize(),
         "不正な期間は Invalid Date（Day.js は「1ヶ月」になる）",
       ),

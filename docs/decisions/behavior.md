@@ -222,3 +222,24 @@
   - Day.js との違いは [compatibility.md §1](../compatibility.md#1-if-の違い) に書く
   - 設計の文書にあった「期間は `Temporal.Duration` を包む」は、この決定で取り下げる
   - 数値・単位付き・オブジェクトの入力を並べて、`as*`・部分・`toISOString()` を Day.js と比べるテストを置いている。`humanize()` は、時計を止めて、境から離れた長さを比べる
+
+## BHV-11 期間の `toLocaleString`
+
+- 状態: 採用（2026-12-07）
+- 決定（利用者向けの規則は [api.md §12.6](../api.md#126-tolocalestringoptions)）:
+  - 期間に `toLocaleString(options?)` を置く。部分を `Intl.DurationFormat` に渡して文字列にする。Intay 独自の API
+  - ロケールは期間のもの。引数では受けない。`options` は `Intl.DurationFormat` にそのまま渡す
+  - オブジェクトでない引数（文字列・配列など）は `TypeError`
+  - 小数の欄があるときは、全体の長さ（1 ミリ秒より下は切り捨て）から割り出した部分を渡す
+  - 長さ 0 の結果と、`options` の誤り・扱えない大きさの例外は、`Intl.DurationFormat` のまま
+  - 不正な期間は `"Invalid Date"`。`options` の誤りは、不正な期間でも例外にする
+- 理由:
+  - `humanize()` は長さを丸めて言い表す（90 分は「2時間」）。丸めずに「1 時間 30 分」と出す手段が、`format()` に言葉を書き込む方法しかなかった。ロケールごとの言葉と区切りは `Intl.DurationFormat` が持っている（PLT-1 で、ある前提にしている）
+  - 名前は、インスタンスのロケールで出す標準の慣例（`toLocaleString`）に合わせる。`humanize()` と `format()` の意味は変えない
+  - 標準の `toLocaleString(locales, options)` と引数の順が違う。ロケール名を 1 番目に渡した呼び出しを黙って通すと、期間のロケールで出てしまうので、例外にする
+  - `Intl.DurationFormat` は、小数の欄を受けない（`RangeError`）。オブジェクトから作った期間は小数の欄を持てる（BHV-10）ので、割り出し直す。整数の欄は、書いたまま出す（`format()` と同じ）
+  - 長さ 0 を空文字列にしない案もあるが、どの単位で 0 を出すかは使う側が決めることで、`Intl.DurationFormat` のオプション（`secondsDisplay: "always"` など）で指定できる
+  - formatter は、ロケールとオプションの組ごとに持つ（計画の原則）。作るのは、出力の約 3 倍かかる（実測。約 30 マイクロ秒）。置き場は 50 個を上限にして、超えたら空にする
+- 影響:
+  - 出力の文字列は、実行環境の `Intl` で変わる。テストは、同じ部分を `Intl.DurationFormat` に直接渡した結果と比べる
+  - Day.js にはない API なので、[compatibility.md §1](../compatibility.md#1-if-の違い) に書く

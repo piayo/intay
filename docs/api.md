@@ -436,6 +436,7 @@ intay("2027-01-19").from("2026-12-04");  // "2ヶ月後"
 | `valueOf()` | `asMilliseconds()` と同じ |
 | `humanize(withSuffix?)` | 長さの言い表し（[§12.3](#123-humanize)） |
 | `format(template?)` | 部分を書式で出す（[§12.4](#124-formattemplate)） |
+| `toLocaleString(options?)` | 部分を `Intl.DurationFormat` で出す（[§12.6](#126-tolocalestringoptions)） |
 | `toISOString()` / `toJSON()` | ISO 8601 の期間（`PT1H30M`） |
 | `add(input, unit?)` / `subtract(input, unit?)` | 長さを足した・引いた新しい期間（[§12.5](#125-addsubtract)） |
 | `clone()` | 同じ長さ・同じ部分・同じロケールの別の期間 |
@@ -541,14 +542,39 @@ intay.duration({ minutes: 90 }).add(30, "minutes").toISOString();           // "
 intay.duration(1, "day").subtract(intay.duration(6, "hours")).asHours();    // 18
 ```
 
-### 12.6 不正な期間
+### 12.6 `toLocaleString(options?)`
+
+部分を、`Intl.DurationFormat` で文字列にする。単位の言葉と区切りは、期間のロケールで決まる。
+
+- `options` は、`Intl.DurationFormat` にそのまま渡す。省くと `Intl.DurationFormat` の既定（`style` は `"short"`）
+- ロケールは引数で渡せない。`locale(name)` で変える。オブジェクトでない引数（ロケール名の文字列や配列）は `TypeError`
+- 出すのは部分で、`format()` と同じ。オブジェクトから作った期間は、書いた欄のまま出す
+- 小数の欄があるときは、全体の長さから割り出した部分を出す。1 ミリ秒より下は切り捨てる
+- 長さ 0 の結果は、`Intl.DurationFormat` のまま。空文字列になる（`style: "digital"` では `"0:00:00"`）。0 を出したいときは `{ secondsDisplay: "always" }` などを渡す
+- `options` の値の誤りと、`Intl.DurationFormat` が扱えない大きさの欄は、`Intl.DurationFormat` の `RangeError` のまま
+- 文字列は、実行環境の `Intl` が決める。下の例は Node.js 26 での出力
+
+```ts
+intay.duration(90, "minutes").toLocaleString();                                 // "1 時間 30 分"
+intay.duration(90, "minutes").toLocaleString({ style: "digital" });             // "1:30:00"
+intay.duration(90, "minutes").toLocaleString({ style: "narrow" });              // "1h30m"
+intay.duration(90, "minutes").locale("en").toLocaleString({ style: "long" });   // "1 hour, 30 minutes"
+intay.duration({ minutes: 90 }).toLocaleString();                               // "90 分"
+intay.duration({ hours: 1.5 }).toLocaleString();                                // "1 時間 30 分"
+intay.duration({ weeks: 2, days: 3 }).toLocaleString();                         // "2 週間 3 日"
+intay.duration(-90, "minutes").toLocaleString();                                // "-1 時間 30 分"
+intay.duration(0).toLocaleString();                                             // ""
+intay.duration(0).toLocaleString({ secondsDisplay: "always" });                 // "0 秒"
+```
+
+### 12.7 不正な期間
 
 長さが有限の数にならないとき（`NaN`・`Infinity`）は、不正な期間になる。不正な日時どうしの `diff` を渡したときなど。
 
 | 操作 | 結果 |
 |---|---|
 | `as*`・`as()`・部分・`get()`・`valueOf()` | `NaN` |
-| `humanize()`・`format()` | `"Invalid Date"` |
+| `humanize()`・`format()`・`toLocaleString()` | `"Invalid Date"` |
 | `toISOString()` | `RangeError` を投げる |
 | `toJSON()` | `null` |
 | `add`・`subtract` | 不正な期間のまま |

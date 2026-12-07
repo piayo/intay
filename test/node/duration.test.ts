@@ -713,6 +713,204 @@ describe("期間の clone・locale", () => {
   });
 });
 
+describe("期間の toLocaleString", () => {
+  const ja = createIntay({ locale: "ja" });
+  // 文字列は実行環境の Intl が決める。期待値は、同じ Intl に同じ部分を渡して作る
+  const expected = (
+    locale: string,
+    parts: DurationParts,
+    options?: Intl.DurationFormatOptions,
+  ): string => new Intl.DurationFormat(locale, options).format(parts);
+
+  test("部分を、期間のロケールで文字列にする", () => {
+    const d = ja.duration(90, "minutes");
+    expect(d.toLocaleString()).toBe(expected("ja", { hours: 1, minutes: 30 }));
+    expect(d.locale("en").toLocaleString()).toBe(expected("en", { hours: 1, minutes: 30 }));
+    expect(intay.duration(90, "minutes").toLocaleString()).toBe(
+      expected("en", { hours: 1, minutes: 30 }),
+    );
+    expect(d.toLocaleString()).not.toBe(d.locale("en").toLocaleString({ style: "long" }));
+  });
+
+  test("オプションは Intl.DurationFormat にそのまま渡す", () => {
+    const d = ja.duration({ hours: 1, minutes: 30, seconds: 5 });
+    const parts = { hours: 1, minutes: 30, seconds: 5 };
+    const all: Intl.DurationFormatOptions[] = [
+      {},
+      { style: "long" },
+      { style: "short" },
+      { style: "narrow" },
+      { style: "digital" },
+      { style: "long", hours: "narrow" },
+      { style: "digital", hoursDisplay: "auto" },
+      { secondsDisplay: "always", millisecondsDisplay: "always" },
+      { style: "digital", fractionalDigits: 2 },
+    ];
+    for (const options of all) {
+      for (const locale of ["ja", "en"] as const) {
+        expect(d.locale(locale).toLocaleString(options), JSON.stringify(options)).toBe(
+          expected(locale, parts, options),
+        );
+      }
+    }
+    expect(d.toLocaleString({ style: "digital" })).toMatch(/1.30.05/);
+  });
+
+  test("オブジェクトから作った期間は、書いた欄のまま出す", () => {
+    expect(ja.duration({ minutes: 90 }).toLocaleString()).toBe(expected("ja", { minutes: 90 }));
+    expect(ja.duration({ weeks: 2, days: 3 }).toLocaleString()).toBe(
+      expected("ja", { weeks: 2, days: 3 }),
+    );
+    expect(ja.duration({ years: 1, months: 2, milliseconds: 7 }).toLocaleString()).toBe(
+      expected("ja", { years: 1, months: 2, milliseconds: 7 }),
+    );
+  });
+
+  test("数値から作った期間は、割り出した部分を出す（週の欄はない）", () => {
+    expect(ja.duration(45, "days").toLocaleString()).toBe(
+      expected("ja", { months: 1, days: 14, hours: 14 }),
+    );
+    expect(ja.duration(2, "weeks").toLocaleString()).toBe(expected("ja", { days: 14 }));
+    expect(ja.duration(1500).toLocaleString()).toBe(
+      expected("ja", { seconds: 1, milliseconds: 500 }),
+    );
+  });
+
+  test("小数の欄があるときは、全体の長さから割り出した部分を出す", () => {
+    expect(ja.duration({ hours: 1.5 }).toLocaleString()).toBe(
+      expected("ja", { hours: 1, minutes: 30 }),
+    );
+    expect(ja.duration({ minutes: 1, seconds: 6.789 }).toLocaleString()).toBe(
+      expected("ja", { minutes: 1, seconds: 6, milliseconds: 789 }),
+    );
+    expect(ja.duration(1.5, "days").toLocaleString()).toBe(expected("ja", { days: 1, hours: 12 }));
+    // ミリ秒より下は切り捨てる
+    expect(ja.duration(1234.9).toLocaleString()).toBe(
+      expected("ja", { seconds: 1, milliseconds: 234 }),
+    );
+    expect(ja.duration(-1234.9).toLocaleString()).toBe(
+      expected("ja", { seconds: -1, milliseconds: -234 }),
+    );
+  });
+
+  test("負の長さ", () => {
+    expect(ja.duration(-90, "minutes").toLocaleString()).toBe(
+      expected("ja", { hours: -1, minutes: -30 }),
+    );
+    expect(ja.duration({ minutes: -90 }).toLocaleString({ style: "digital" })).toBe(
+      expected("ja", { minutes: -90 }, { style: "digital" }),
+    );
+    expect(ja.duration(-90, "minutes").toLocaleString()).not.toBe(
+      ja.duration(90, "minutes").toLocaleString(),
+    );
+  });
+
+  test("長さ 0 は、Intl.DurationFormat の結果のまま", () => {
+    expect(ja.duration(0).toLocaleString()).toBe("");
+    expect(ja.duration().toLocaleString()).toBe("");
+    expect(ja.duration({}).toLocaleString()).toBe("");
+    expect(ja.duration(0).toLocaleString({ style: "digital" })).toBe(
+      expected("ja", { seconds: 0 }, { style: "digital" }),
+    );
+    expect(ja.duration(0).toLocaleString({ secondsDisplay: "always" })).toBe(
+      expected("ja", { seconds: 0 }, { secondsDisplay: "always" }),
+    );
+    expect(ja.duration(0).toLocaleString({ secondsDisplay: "always" })).not.toBe("");
+    // 1 ミリ秒に満たない長さは 0 と同じ。負の符号は付かない
+    expect(ja.duration(-0.5).toLocaleString({ style: "digital" })).toBe(
+      ja.duration(0).toLocaleString({ style: "digital" }),
+    );
+  });
+
+  test("不正な期間は Invalid Date", () => {
+    for (const length of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(ja.duration(length).toLocaleString()).toBe("Invalid Date");
+      expect(ja.duration(length).toLocaleString({ style: "digital" })).toBe("Invalid Date");
+    }
+    expect(ja.duration({ hours: Number.NaN }).toLocaleString()).toBe("Invalid Date");
+  });
+
+  test("オブジェクトでない引数は TypeError（ロケールは locale(name) で変える）", () => {
+    const loose = ja.duration(90, "minutes") as unknown as {
+      toLocaleString(...args: unknown[]): string;
+    };
+    for (const value of ["en", "ja-JP", "", 1, true, null, ["en"], []]) {
+      expect(() => loose.toLocaleString(value), JSON.stringify(value)).toThrow(TypeError);
+      expect(() => loose.toLocaleString(value), JSON.stringify(value)).toThrow(/locale\(name\)/);
+    }
+    expect(() => loose.toLocaleString("en", { style: "long" })).toThrow(TypeError);
+    expect(loose.toLocaleString(undefined)).toBe(loose.toLocaleString());
+  });
+
+  test("オプションの誤りは、Intl.DurationFormat の例外のまま。不正な期間でも知らせる", () => {
+    const bad = { style: "foo" } as unknown as Intl.DurationFormatOptions;
+    expect(() => ja.duration(1).toLocaleString(bad)).toThrow(RangeError);
+    expect(() => ja.duration(Number.NaN).toLocaleString(bad)).toThrow(RangeError);
+    // 誤ったオプションを渡したあとも、正しいオプションは通る
+    expect(ja.duration(1000).toLocaleString({ style: "long" })).toBe(
+      expected("ja", { seconds: 1 }, { style: "long" }),
+    );
+  });
+
+  test("Intl.DurationFormat が扱えない大きさの欄は RangeError", () => {
+    expect(() => ja.duration({ hours: 1e20 }).toLocaleString()).toThrow(RangeError);
+  });
+
+  test("値が違うオプションを取り違えない", () => {
+    const d = ja.duration({ seconds: 1, milliseconds: 500 });
+    const loose = d as unknown as { toLocaleString(options: unknown): string };
+    const zero = loose.toLocaleString({ style: "digital", fractionalDigits: null });
+    expect(zero).toBe(
+      expected("ja", { seconds: 1, milliseconds: 500 }, { style: "digital", fractionalDigits: 0 }),
+    );
+    // null は 0 として通る。NaN は通らない。JSON にすると同じ文字列になる組
+    expect(() => loose.toLocaleString({ style: "digital", fractionalDigits: Number.NaN })).toThrow(
+      RangeError,
+    );
+    expect(loose.toLocaleString({ style: "digital", fractionalDigits: 3 })).not.toBe(zero);
+    expect(loose.toLocaleString({ style: "digital", fractionalDigits: null })).toBe(zero);
+  });
+
+  test("オプションを毎回変えても、結果は変わらない（置き場の上限を超える）", () => {
+    const d = ja.duration({ hours: 1, minutes: 30, seconds: 5, milliseconds: 678 });
+    const parts = { hours: 1, minutes: 30, seconds: 5, milliseconds: 678 };
+    const styles = ["long", "short", "narrow", "digital"] as const;
+    const fields = ["hours", "minutes", "seconds"] as const;
+    const seen = new Set<string>();
+    const combinations = new Set<string>();
+    for (let round = 0; round < 2; round++) {
+      for (const style of styles) {
+        for (let digits = 0; digits <= 9; digits++) {
+          for (const field of fields) {
+            for (const locale of ["ja", "en"] as const) {
+              const options = {
+                style,
+                fractionalDigits: digits,
+                [`${field}Display`]: "always",
+              } as Intl.DurationFormatOptions;
+              const actual = d.locale(locale).toLocaleString(options);
+              expect(actual, JSON.stringify(options)).toBe(expected(locale, parts, options));
+              seen.add(`${locale} ${actual}`);
+              combinations.add(`${locale} ${JSON.stringify(options)}`);
+            }
+          }
+        }
+      }
+    }
+    // 組の数は置き場の上限（50）より多く、出力も 1 通りではない
+    expect(combinations.size).toBe(240);
+    expect(seen.size).toBeGreaterThan(20);
+  });
+
+  test("期間を変えない", () => {
+    const d = ja.duration({ hours: 1.5 });
+    d.toLocaleString();
+    expect(d.hours()).toBe(1.5);
+    expect(d.minutes()).toBe(0);
+    expect(d.toISOString()).toBe("PT1.5H");
+  });
+});
+
 describe("isDuration", () => {
   test("期間なら true", () => {
     expect(intay.isDuration(intay.duration(1))).toBe(true);
