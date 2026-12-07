@@ -6,7 +6,7 @@
 
 - インスタンスは `Temporal.ZonedDateTime | null` を 1 つと、ロケールを持つ。`null` は不正な日時（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
 - 精度はミリ秒。生成のときにミリ秒より下を切り捨てる
-- 期間は `Temporal.Duration` を包む
+- 期間は、全体の長さ（ミリ秒）と部分を数値で持つ。`Temporal.Duration` は包まない（[BHV-10](decisions/behavior.md#bhv-10-期間の持ち方)）
 
 ### 入力ごとの解釈
 
@@ -35,15 +35,15 @@ src/
 ├── format.ts      # 書式テンプレートの出力（済）
 ├── parse.ts       # 書式を指定した解析（済）
 ├── relative.ts    # 相対時間の言い表し: 差を数える関数を受け取り、文字列にする（済）
-├── duration.ts    # 期間（Phase 6）
+├── duration.ts    # 期間: 生成・as*・部分・toISOString（済）。humanize などは Phase 6 の続き
 └── locale/        # ロケール表: 名前は Intl から作る。相対時間の文字列表は自前で持つ（済）
     ├── index.ts   # 名前の表を作って持つ。ロケール名を確かめる
     ├── ja.ts      # ja だけの規則と、相対時間の文字列表
     └── en.ts      # en だけの規則と、相対時間の文字列表
 ```
 
-- 依存の向き: `index → create → (instance, parse) → (input, format, relative) → (units, locale)`
-- `duration` は `units` と `locale` だけに依存する
+- 依存の向き: `index → create → (instance, parse, duration) → (input, format, relative) → (units, locale)`
+- `duration` は、日時（`instance`・`input`）に依存しない
 - 循環を作らない
 
 ## 3. 実装方針

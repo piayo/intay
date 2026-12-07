@@ -2,7 +2,7 @@
 
 Intay の全 API。Day.js と同じ I/F で、互換の範囲では同じ入力に同じ結果を返す。Day.js との違いは [compatibility.md](compatibility.md) にまとめている。
 
-> 開発中。「**未実装**」と書いた節の API は、まだ使えない。
+> 開発中。「**未実装**」と書いた API は、まだ使えない。
 
 - 例の出力は、タイムゾーン `Asia/Tokyo`、ロケール `ja` のとき
 - 例の `intay` は `createIntay({ locale: "ja" })` で作った関数
@@ -411,29 +411,80 @@ intay("2027-01-19").from("2026-12-04");  // "2ヶ月後"
 
 ## 12. 期間
 
-**未実装**
-
-`intay.duration(...)` で期間を作る。
+`intay.duration(...)` で期間を作る。期間は不変。
 
 | 生成 | 例 |
 |---|---|
 | `duration(n, unit)` | `intay.duration(90, "minutes")` |
 | `duration(object)` | `intay.duration({ hours: 1, minutes: 30 })` |
 | `duration(ms)` | `intay.duration(5400000)` |
+| `duration()` | 長さ 0 |
+
+- 単位は [§14](#14-単位) の名前。`date` と `D` は `day` と同じ
+- オブジェクトのキーは、`years`・`months`・`weeks`・`days`・`hours`・`minutes`・`seconds`・`milliseconds` の 8 つ。ほかのキーは `TypeError`
+- 正の数と負の数を混ぜたオブジェクトは、`TypeError`
+- 数値でもオブジェクトでもない入力（文字列・`null` など）は、`TypeError`
 
 | メソッド | 戻り値 |
 |---|---|
 | `asMilliseconds()` `asSeconds()` `asMinutes()` `asHours()` `asDays()` `asWeeks()` `asMonths()` `asYears()` | 期間全体をその単位で表した数 |
 | `milliseconds()` `seconds()` `minutes()` `hours()` `days()` `weeks()` `months()` `years()` | その単位の部分 |
-| `humanize(withSuffix?)` | 相対時間と同じ言い表し（[§11](#11-相対時間)） |
+| `humanize(withSuffix?)` | **未実装**。相対時間と同じ言い表し（[§11](#11-相対時間)） |
 | `toISOString()` | ISO 8601 の期間（`PT1H30M`） |
 
 ```ts
 intay.duration(90, "minutes").asHours();       // 1.5
+intay.duration(90, "minutes").hours();         // 1
 intay.duration(90, "minutes").minutes();       // 30
+intay.duration(90, "minutes").toISOString();   // "PT1H30M"
 intay.duration(90, "minutes").humanize();      // "2時間"
 intay.duration(-90, "minutes").humanize(true); // "2時間前"
 ```
+
+### 12.1 長さと部分
+
+期間は、全体の長さ（ミリ秒）と、部分（年・月・日・時・分・秒・ミリ秒）を持つ。暦の上の日付には結び付かない。
+
+- 長さは固定で数える。1 日は 24 時間、1 週は 7 日、1 年は 365 日、1 か月は 365 日の 12 分の 1（30 日と 10 時間）
+- `as*` は、全体の長さを単位の長さで割る
+- 数値から作ると、全体の長さを年から順に割って部分にする。0 の方向へ切り捨てる
+- オブジェクトから作ると、書いた欄をそのまま部分にする。繰り上げない
+- `weeks()` と `milliseconds()` は部分ではなく、全体の長さから求める。`weeks()` は全体を週で数えて切り捨てた数、`milliseconds()` は 1000 で割った余り
+
+```ts
+intay.duration(1, "month").asDays();           // 30.416666666666668
+intay.duration(45, "days").months();           // 1
+intay.duration(45, "days").days();             // 14
+intay.duration(45, "days").hours();            // 14
+intay.duration({ minutes: 90 }).minutes();     // 90
+intay.duration({ minutes: 90 }).hours();       // 0
+intay.duration({ minutes: 90 }).asHours();     // 1.5
+intay.duration({ days: 20 }).weeks();          // 2
+```
+
+### 12.2 `toISOString()`
+
+部分から作る。
+
+- 週は日に直す。ミリ秒は秒の小数にして、3 桁に丸める
+- 負の長さは、先頭に `-` を付ける
+- 長さが 0 なら `P0D`
+
+```ts
+intay.duration({ minutes: 90 }).toISOString();          // "PT90M"
+intay.duration({ weeks: 2, days: 3 }).toISOString();    // "P17D"
+intay.duration(1500).toISOString();                     // "PT1.5S"
+intay.duration(-90, "minutes").toISOString();           // "-PT1H30M"
+```
+
+### 12.3 不正な期間
+
+長さが有限の数にならないとき（`NaN`・`Infinity`）は、不正な期間になる。不正な日時どうしの `diff` を渡したときなど。
+
+| 操作 | 結果 |
+|---|---|
+| `as*`・部分 | `NaN` |
+| `toISOString()` | `RangeError` を投げる |
 
 ## 13. ロケール
 

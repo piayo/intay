@@ -1,8 +1,9 @@
+import { createDuration, type Duration, type DurationParts } from "./duration.js";
 import { toZoned } from "./input.js";
 import { Intay, type IntayInput } from "./instance.js";
 import { assertLocale } from "./locale/index.js";
 import { parse } from "./parse.js";
-import type { IntayOptions, LocaleName } from "./types.js";
+import type { IntayOptions, LocaleName, OpUnitType } from "./types.js";
 
 /** `createIntay()` が返す関数。Day.js と同じインターフェースを持つ。 */
 export interface IntayStatic {
@@ -15,6 +16,14 @@ export interface IntayStatic {
   (input?: IntayInput, format?: string, strict?: boolean): Intay;
   /** この関数の既定のロケール。設定はできない（API-1）。 */
   locale(): LocaleName;
+  /**
+   * 期間を作る（BHV-10）。
+   *
+   * - 数値: ミリ秒。単位を付けると、その単位の数
+   * - オブジェクト: 欄ごとの数（`{ hours: 1, minutes: 30 }`）
+   * - なし: 長さ 0
+   */
+  duration(input?: number | DurationParts, unit?: OpUnitType): Duration;
 }
 
 /**
@@ -41,5 +50,9 @@ export function createIntay(options: IntayOptions): IntayStatic {
     const zdt = format == null ? toZoned(input) : parse(input, format, strict === true, locale);
     return new Intay(zdt, locale);
   };
-  return Object.assign(intay, { locale: (): LocaleName => locale });
+  return Object.assign(intay, {
+    locale: (): LocaleName => locale,
+    duration: (input?: number | DurationParts, unit?: OpUnitType): Duration =>
+      createDuration(input, unit),
+  });
 }

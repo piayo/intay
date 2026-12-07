@@ -1,0 +1,397 @@
+import { describe, expect, test } from "vitest";
+import { dayjs } from "../../example/reference.js";
+import intay, { createIntay, Duration, type DurationParts } from "../../src/index.js";
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+const AS = [
+  "asMilliseconds",
+  "asSeconds",
+  "asMinutes",
+  "asHours",
+  "asDays",
+  "asWeeks",
+  "asMonths",
+  "asYears",
+] as const;
+const PARTS = [
+  "years",
+  "months",
+  "weeks",
+  "days",
+  "hours",
+  "minutes",
+  "seconds",
+  "milliseconds",
+] as const;
+
+/** 部分を、年・月・週・日・時・分・秒・ミリ秒の順に並べる。 */
+const partsOf = (d: Record<(typeof PARTS)[number], () => number>): number[] =>
+  PARTS.map((name) => d[name]());
+
+describe("期間の生成", () => {
+  test("数値はミリ秒", () => {
+    const d = intay.duration(5_400_000);
+    expect(d).toBeInstanceOf(Duration);
+    expect(d.asMilliseconds()).toBe(5_400_000);
+    expect(d.asMinutes()).toBe(90);
+  });
+
+  test("単位を付けると、その単位の数", () => {
+    expect(intay.duration(90, "minutes").asMilliseconds()).toBe(90 * MINUTE);
+    expect(intay.duration(1.5, "hours").asMilliseconds()).toBe(90 * MINUTE);
+    expect(intay.duration(2, "weeks").asDays()).toBe(14);
+    expect(intay.duration(1, "day").asHours()).toBe(24);
+    expect(intay.duration(-90, "minutes").asMilliseconds()).toBe(-90 * MINUTE);
+  });
+
+  test("単位は add と同じ名前を受ける。date と D は day と同じ", () => {
+    for (const unit of ["minute", "minutes", "m"] as const) {
+      expect(intay.duration(90, unit).asMilliseconds(), unit).toBe(90 * MINUTE);
+    }
+    for (const unit of ["day", "days", "d", "date", "dates", "D"] as const) {
+      expect(intay.duration(1, unit).asMilliseconds(), unit).toBe(DAY);
+    }
+    expect(intay.duration(1, "y").asDays()).toBe(365);
+    expect(intay.duration(1, "M").asDays()).toBe(365 / 12);
+    expect(intay.duration(1, "w").asDays()).toBe(7);
+    expect(intay.duration(1, "h").asMinutes()).toBe(60);
+    expect(intay.duration(1, "s").asMilliseconds()).toBe(1000);
+    expect(intay.duration(1, "ms").asMilliseconds()).toBe(1);
+  });
+
+  test("オブジェクトは、欄ごとの数を足す", () => {
+    expect(intay.duration({ hours: 1, minutes: 30 }).asMinutes()).toBe(90);
+    expect(intay.duration({ minutes: 90 }).asHours()).toBe(1.5);
+    expect(intay.duration({ weeks: 2, days: 3 }).asDays()).toBe(17);
+    expect(intay.duration({ years: 1, months: 1 }).asMonths()).toBe(13);
+    expect(intay.duration({ seconds: 1, milliseconds: 500 }).asMilliseconds()).toBe(1500);
+    expect(intay.duration({ hours: -1, minutes: -30 }).asMinutes()).toBe(-90);
+    expect(intay.duration({}).asMilliseconds()).toBe(0);
+  });
+
+  test("引数がなければ長さ 0", () => {
+    expect(intay.duration().asMilliseconds()).toBe(0);
+    expect(intay.duration(undefined).toISOString()).toBe("P0D");
+  });
+
+  test("createIntay() で作った関数も duration を持つ", () => {
+    expect(createIntay({ locale: "ja" }).duration(90, "minutes").asHours()).toBe(1.5);
+  });
+
+  test("一覧にない単位は TypeError", () => {
+    const loose = intay.duration as unknown as (input: unknown, unit: string) => Duration;
+    for (const unit of ["foo", "MINUTES", "quarter", ""]) {
+      expect(() => loose(1, unit), unit).toThrow(TypeError);
+    }
+  });
+
+  test("オブジェクトのキーは複数形の 8 つだけ。ほかは TypeError", () => {
+    const loose = intay.duration as unknown as (input: unknown) => Duration;
+    for (const key of ["minute", "m", "foo", "date", "dates", "quarters", "Minutes"]) {
+      expect(() => loose({ [key]: 1 }), key).toThrow(TypeError);
+    }
+    expect(() => loose({ hours: 1, hour: 1 })).toThrow(TypeError);
+    for (const key of PARTS) expect(loose({ [key]: 1 }).asMilliseconds(), key).toBeGreaterThan(0);
+  });
+
+  test("正の数と負の数を混ぜたオブジェクトは TypeError", () => {
+    expect(() => intay.duration({ hours: 1, minutes: -30 })).toThrow(TypeError);
+    expect(() => intay.duration({ days: -1, milliseconds: 1 })).toThrow(TypeError);
+    expect(intay.duration({ hours: 0, minutes: -30 }).asMinutes()).toBe(-30);
+    expect(intay.duration({ hours: 1, minutes: 0 }).asMinutes()).toBe(60);
+  });
+
+  test("数値でもオブジェクトでもない入力は TypeError", () => {
+    const loose = intay.duration as unknown as (input: unknown) => Duration;
+    for (const input of ["PT1H30M", "90", "", null, true, [1, 2], new Date(0), 10n]) {
+      expect(() => loose(input), String(input)).toThrow(TypeError);
+    }
+    expect(() => loose(intay.duration(1))).toThrow(TypeError);
+    expect(() => loose(intay())).toThrow(TypeError);
+  });
+
+  test("数に直せる値は、数として読む", () => {
+    const loose = intay.duration as unknown as (input: unknown, unit?: string) => Duration;
+    expect(loose("90", "minutes").asMinutes()).toBe(90);
+    expect(loose({ hours: "2" }).asHours()).toBe(2);
+    expect(loose({ hours: "2" }).hours()).toBe(2);
+    // undefined の欄は、書いていないものとして扱う
+    expect(loose({ hours: undefined, minutes: 5 }).asMinutes()).toBe(5);
+  });
+});
+
+describe("as*", () => {
+  test("期間全体を、その単位で表す", () => {
+    const d = intay.duration(90, "minutes");
+    expect(d.asMilliseconds()).toBe(5_400_000);
+    expect(d.asSeconds()).toBe(5400);
+    expect(d.asMinutes()).toBe(90);
+    expect(d.asHours()).toBe(1.5);
+    expect(d.asDays()).toBe(0.0625);
+    expect(d.asWeeks()).toBe(0.0625 / 7);
+    expect(intay.duration(36, "hours").asDays()).toBe(1.5);
+  });
+
+  test("1 年は 365 日、1 か月はその 12 分の 1", () => {
+    expect(intay.duration(1, "year").asDays()).toBe(365);
+    expect(intay.duration(1, "year").asMonths()).toBe(12);
+    expect(intay.duration(1, "month").asDays()).toBe(365 / 12);
+    expect(intay.duration(1, "month").asHours()).toBe(730);
+    expect(intay.duration(365, "days").asYears()).toBe(1);
+    expect(intay.duration(73, "days").asMonths()).toBe(2.4);
+    expect(intay.duration({ years: 1, months: 6 }).asYears()).toBe(1.5);
+  });
+});
+
+describe("部分", () => {
+  test("数値から作ると、全体の長さを大きい単位から割る", () => {
+    expect(partsOf(intay.duration(90, "minutes"))).toEqual([0, 0, 0, 0, 1, 30, 0, 0]);
+    expect(partsOf(intay.duration(5_400_000))).toEqual([0, 0, 0, 0, 1, 30, 0, 0]);
+    expect(partsOf(intay.duration(1500))).toEqual([0, 0, 0, 0, 0, 0, 1, 500]);
+    expect(partsOf(intay.duration(1, "year"))).toEqual([1, 0, 52, 0, 0, 0, 0, 0]);
+    expect(partsOf(intay.duration(12, "months"))).toEqual([1, 0, 52, 0, 0, 0, 0, 0]);
+    expect(partsOf(intay.duration(25, "hours"))).toEqual([0, 0, 0, 1, 1, 0, 0, 0]);
+  });
+
+  test("1 か月は 30 日と 10 時間なので、日数から作ると時間の端数が出る", () => {
+    expect(partsOf(intay.duration(45, "days"))).toEqual([0, 1, 6, 14, 14, 0, 0, 0]);
+    expect(partsOf(intay.duration(400, "days"))).toEqual([1, 1, 57, 4, 14, 0, 0, 0]);
+    expect(partsOf(intay.duration(1, "month"))).toEqual([0, 1, 4, 0, 0, 0, 0, 0]);
+  });
+
+  test("負の長さは、どの部分も 0 か負", () => {
+    expect(partsOf(intay.duration(-90, "minutes"))).toEqual([0, 0, 0, 0, -1, -30, 0, 0]);
+    expect(partsOf(intay.duration(-100_000_000))).toEqual([0, 0, 0, -1, -3, -46, -40, 0]);
+    expect(partsOf(intay.duration(-1500))).toEqual([0, 0, 0, 0, 0, 0, -1, -500]);
+  });
+
+  test("オブジェクトから作ると、書いた欄をそのまま持つ", () => {
+    expect(partsOf(intay.duration({ minutes: 90 }))).toEqual([0, 0, 0, 0, 0, 90, 0, 0]);
+    expect(partsOf(intay.duration({ hours: 1, minutes: 30 }))).toEqual([0, 0, 0, 0, 1, 30, 0, 0]);
+    expect(partsOf(intay.duration({ hours: 1.5 }))).toEqual([0, 0, 0, 0, 1.5, 0, 0, 0]);
+    expect(partsOf(intay.duration({ months: 1, days: 45 }))).toEqual([0, 1, 10, 45, 0, 0, 0, 0]);
+    expect(partsOf(intay.duration({ years: 1 }))).toEqual([1, 0, 52, 0, 0, 0, 0, 0]);
+  });
+
+  test("weeks() と milliseconds() は、全体の長さから求める", () => {
+    expect(intay.duration({ days: 20 }).weeks()).toBe(2);
+    expect(intay.duration({ days: 20 }).days()).toBe(20);
+    expect(intay.duration({ weeks: 2 }).weeks()).toBe(2);
+    expect(intay.duration({ weeks: 2 }).days()).toBe(0);
+    expect(intay.duration(20, "days").weeks()).toBe(2);
+    expect(intay.duration(-20, "days").weeks()).toBe(-2);
+    expect(intay.duration({ seconds: 1, milliseconds: 1500 }).milliseconds()).toBe(500);
+    expect(intay.duration({ seconds: 1, milliseconds: 1500 }).seconds()).toBe(1);
+    expect(intay.duration(1234.5).milliseconds()).toBe(234.5);
+  });
+
+  test("-0 は返さない", () => {
+    for (const d of [
+      intay.duration(-1),
+      intay.duration(-0),
+      intay.duration({ hours: -0 }),
+      intay.duration(-1, "hour"),
+    ]) {
+      for (const value of partsOf(d)) expect(Object.is(value, -0)).toBe(false);
+    }
+  });
+});
+
+describe("toISOString", () => {
+  test.each([
+    [intay.duration(90, "minutes"), "PT1H30M"],
+    [intay.duration({ minutes: 90 }), "PT90M"],
+    [intay.duration(1, "day"), "P1D"],
+    [intay.duration(25, "hours"), "P1DT1H"],
+    [intay.duration(1, "year"), "P1Y"],
+    [intay.duration(45, "days"), "P1M14DT14H"],
+    [
+      intay.duration({ years: 1, months: 2, days: 3, hours: 4, minutes: 5, seconds: 6 }),
+      "P1Y2M3DT4H5M6S",
+    ],
+    [intay.duration(1500), "PT1.5S"],
+    [intay.duration(1), "PT0.001S"],
+    [intay.duration(1234.5678), "PT1.235S"],
+    [intay.duration({ seconds: 1, milliseconds: 1500 }), "PT2.5S"],
+    [intay.duration({ hours: 1.5 }), "PT1.5H"],
+    [intay.duration(0), "P0D"],
+    [intay.duration(), "P0D"],
+    [intay.duration({}), "P0D"],
+    [intay.duration(0.0001), "P0D"],
+  ] as const)("%#: %s", (d, expected) => {
+    expect(d.toISOString()).toBe(expected);
+  });
+
+  test("週は日に直す", () => {
+    expect(intay.duration(2, "weeks").toISOString()).toBe("P14D");
+    expect(intay.duration({ weeks: 2 }).toISOString()).toBe("P14D");
+    expect(intay.duration({ weeks: 2, days: 3 }).toISOString()).toBe("P17D");
+  });
+
+  test("負の長さは、先頭に - を付ける", () => {
+    expect(intay.duration(-90, "minutes").toISOString()).toBe("-PT1H30M");
+    expect(intay.duration({ minutes: -90 }).toISOString()).toBe("-PT90M");
+    expect(intay.duration({ days: -1, hours: -2 }).toISOString()).toBe("-P1DT2H");
+    expect(intay.duration(-1500).toISOString()).toBe("-PT1.5S");
+    expect(intay.duration(-0.0001).toISOString()).toBe("P0D");
+  });
+});
+
+describe("不正な期間", () => {
+  const loose = intay.duration as unknown as (input: unknown, unit?: string) => Duration;
+  const INVALID = [
+    intay.duration(Number.NaN),
+    intay.duration(Number.POSITIVE_INFINITY),
+    intay.duration(Number.NEGATIVE_INFINITY),
+    intay.duration(Number.NaN, "minutes"),
+    intay.duration(Number.MAX_VALUE, "years"),
+    intay.duration({ hours: Number.NaN }),
+    intay.duration({ hours: 1, minutes: Number.POSITIVE_INFINITY }),
+    loose("abc", "minutes"),
+    loose({ hours: "abc" }),
+    loose(undefined, "minutes"),
+    intay.duration(intay(null).diff("2026-12-04")),
+  ];
+
+  test("as* と部分は NaN", () => {
+    for (const d of INVALID) {
+      for (const name of AS) expect(d[name](), name).toBeNaN();
+      for (const name of PARTS) expect(d[name](), name).toBeNaN();
+    }
+  });
+
+  test("toISOString は RangeError", () => {
+    for (const d of INVALID) expect(() => d.toISOString()).toThrow(RangeError);
+  });
+
+  test("一覧にない単位は、数が不正でも TypeError", () => {
+    expect(() => loose(Number.NaN, "foo")).toThrow(TypeError);
+  });
+});
+
+describe("期間は不変", () => {
+  test("作るのに使ったオブジェクトを変えても、期間は変わらない", () => {
+    const input: DurationParts = { hours: 1, minutes: 30 };
+    const d = intay.duration(input);
+    input.hours = 5;
+    expect(d.hours()).toBe(1);
+    expect(d.asMinutes()).toBe(90);
+  });
+
+  test("部分を公開する欄はない", () => {
+    expect(Object.keys(intay.duration(90, "minutes"))).toEqual([]);
+  });
+});
+
+/** Day.js と比べる長さ（ミリ秒）。0・負・端数・月と年の境を含む。 */
+const LENGTHS = [
+  0,
+  -0,
+  1,
+  999,
+  1000,
+  1500,
+  1234.5678,
+  59_999,
+  90 * SECOND,
+  90 * MINUTE,
+  24 * HOUR - 1,
+  DAY,
+  25 * HOUR,
+  7 * DAY,
+  20 * DAY,
+  30 * DAY,
+  30 * DAY + 10 * HOUR,
+  31 * DAY,
+  45 * DAY,
+  365 * DAY - 1,
+  365 * DAY,
+  400 * DAY,
+  1000 * DAY + 12_345_678,
+  37_065_906_789,
+];
+
+const UNIT_NAMES = [
+  "years",
+  "months",
+  "weeks",
+  "days",
+  "hours",
+  "minutes",
+  "seconds",
+  "milliseconds",
+  "year",
+  "month",
+  "week",
+  "day",
+  "hour",
+  "minute",
+  "second",
+  "millisecond",
+  "y",
+  "M",
+  "w",
+  "d",
+  "h",
+  "m",
+  "s",
+  "ms",
+] as const;
+
+const OBJECTS: readonly DurationParts[] = [
+  {},
+  { hours: 1, minutes: 30 },
+  { minutes: 90 },
+  { minutes: -90 },
+  { hours: -1, minutes: -30 },
+  { weeks: 2 },
+  { weeks: 2, days: 3 },
+  { days: 20 },
+  { months: 1, days: 45 },
+  { years: 1 },
+  { years: 1, months: 2, weeks: 3, days: 4, hours: 5, minutes: 6, seconds: 7, milliseconds: 8 },
+  { years: -1, months: -2, weeks: -3, days: -4, hours: -5, minutes: -6, seconds: -7 },
+  { hours: 1.5 },
+  { days: 0.5, hours: 0.25 },
+  { seconds: 1, milliseconds: 1500 },
+  { seconds: 59, milliseconds: 999 },
+  { milliseconds: 0.4 },
+  { hours: 0, minutes: 0 },
+  { months: 18 },
+  { hours: 100, minutes: 100, seconds: 100 },
+];
+
+describe("Day.js と同じ結果", () => {
+  type Both = readonly [mine: Duration, theirs: ReturnType<typeof dayjs.duration>, label: string];
+
+  function cases(): Both[] {
+    const all: Both[] = [];
+    for (const ms of LENGTHS) {
+      for (const sign of [1, -1]) {
+        const value = sign * ms;
+        all.push([intay.duration(value), dayjs.duration(value), `${value} ms`]);
+      }
+    }
+    for (const unit of UNIT_NAMES) {
+      for (const n of [0, 1, -1, 1.5, 2, 12, 45, 90, 400, -1000.25]) {
+        all.push([intay.duration(n, unit), dayjs.duration(n, unit), `${n} ${unit}`]);
+      }
+    }
+    for (const object of OBJECTS) {
+      all.push([intay.duration(object), dayjs.duration(object), JSON.stringify(object)]);
+    }
+    return all;
+  }
+
+  test("as*・部分・toISOString", () => {
+    for (const [mine, theirs, label] of cases()) {
+      for (const name of AS) expect(mine[name](), `${label} ${name}`).toBe(theirs[name]());
+      for (const name of PARTS) expect(mine[name](), `${label} ${name}`).toBe(theirs[name]());
+      expect(mine.toISOString(), label).toBe(theirs.toISOString());
+    }
+  });
+});

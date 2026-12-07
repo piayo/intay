@@ -4,6 +4,8 @@ import type * as types from "./types.js";
 
 export { createIntay } from "./create.js";
 export type { IntayStatic } from "./create.js";
+export { Duration } from "./duration.js";
+export type { DurationParts } from "./duration.js";
 export { Intay } from "./instance.js";
 export type { IntayInput } from "./instance.js";
 export type { IntayOptions, LocaleName, OpUnitType, Unit, UnitType } from "./types.js";

@@ -6,8 +6,12 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 
 ## 現在の状態（2026-12-07）
 
-- Phase 0（調査・要件）から Phase 4（比較・差分）までは完了。Phase 5（相対時間）も完了し、ユーザーの確認待ち
-- 次の一手: Phase 6（期間）の方針を提案し、合意を得てから実装する
+- Phase 0（調査・要件）から Phase 5（相対時間）までは完了
+- Phase 6（期間）は、合意した方針（BHV-10）で実装中。生成・`as*`・部分・`toISOString` は済
+- 次の一手（順に）:
+  1. `humanize`: 期間そのものの長さを、相対時間と同じ表で言い表す（合意済み）
+  2. 期間の `format`・`add`・`subtract`・`clone`・`locale`・`as`・`get`・`toJSON`・`valueOf`、`intay.isDuration`、インスタンスの `add(duration)`・`subtract(duration)`（足すことで合意済み）
+  3. `Intl.DurationFormat` との連携（足すことで合意済み。API の形は、提案して確認する）
 - 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの
 
 ## どこに何があるか
