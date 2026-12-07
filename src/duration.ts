@@ -5,6 +5,7 @@
  * 年と月は固定長で数える。暦の上の日付にも、現在時刻にも結び付かない。
  */
 import { INVALID_DATE } from "./format.js";
+import { assertLocale } from "./locale/index.js";
 import { relativeTime } from "./relative.js";
 import type { LocaleName, OpUnitType } from "./types.js";
 import { normalizeUnit, type NormalizedUnit } from "./units.js";
@@ -92,6 +93,19 @@ function fromObject(input: object): { ms: number; parts: Parts } {
 /** `-0` を 0 にする。`NaN` はそのまま。 */
 const positiveZero = (value: number): number => (value === 0 ? 0 : value);
 
+/** 有限の数にならない長さは、不正な期間（`NaN`）にする。 */
+const finite = (ms: number): number => (Number.isFinite(ms) ? ms : Number.NaN);
+
+const TOKENS = /\[([^\]]+)\]|YYYY|YY|Y|M{1,2}|D{1,2}|H{1,2}|m{1,2}|s{1,2}|SSS/g;
+
+/** `format()` のテンプレートを省いたときの書式。 */
+const DEFAULT_TEMPLATE = "YYYY-MM-DDTHH:mm:ss";
+
+const pad = (value: number, length: number): string => String(value).padStart(length, "0");
+
+/** 期間の部分を読む。クラスの外からは、この関数を通してだけ読める。 */
+let read: (duration: Duration) => Parts | null;
+
 /** ISO 8601 の 1 つの欄。0 なら書かない。符号は先頭にまとめて付けるので、ここでは外す。 */
 const field = (amount: number, designator: string): string =>
   amount === 0 ? "" : `${Math.abs(amount)}${designator}`;
@@ -108,6 +122,22 @@ export class Duration {
     this.#ms = ms;
     this.#parts = parts;
     this.#locale = locale;
+  }
+
+  static {
+    read = (duration) => (Number.isNaN(duration.#ms) ? null : duration.#parts);
+  }
+
+  /** 全体の長さから作り直す。部分は割り出す。ロケールは引き継ぐ。 */
+  #withLength(ms: number): Duration {
+    const length = finite(ms);
+    return new Duration(length, split(length), this.#locale);
+  }
+
+  /** 相手の長さ（ミリ秒）。期間ならその長さ、ほかは `duration()` と同じ規則で読む。 */
+  #lengthOf(input: unknown, unit: unknown): number {
+    if (unit == null && input instanceof Duration) return input.#ms;
+    return createDuration(input, unit, this.#locale).#ms;
   }
 
   /** 部分の値。不正な期間なら `NaN`。`-0` は返さない。 */
@@ -195,6 +225,76 @@ export class Duration {
     return this.#part("years");
   }
 
+  /** 期間全体を、名前で指定した単位で表した数。`as("hours")` は `asHours()` と同じ。 */
+  as(unit: OpUnitType): number {
+    return this.#ms / LENGTHS[KEYS[normalizeUnit(unit)]];
+  }
+
+  /** 部分を、名前で指定して取る。`get("hours")` は `hours()` と同じ。 */
+  get(unit: OpUnitType): number {
+    const key = KEYS[normalizeUnit(unit)];
+    if (key === "milliseconds") return this.milliseconds();
+    if (key === "weeks") return this.weeks();
+    return this.#part(key);
+  }
+
+  /** `asMilliseconds()` と同じ。数として使うと、ミリ秒の長さになる。 */
+  valueOf(): number {
+    return this.#ms;
+  }
+
+  /**
+   * 長さを足した新しい期間を返す。相手は、期間か、`duration()` と同じ入力。
+   *
+   * 結果の部分は、全体の長さから割り出す。
+   */
+  add(input?: number | DurationParts | Duration, unit?: OpUnitType): Duration {
+    return this.#withLength(this.#ms + this.#lengthOf(input, unit));
+  }
+
+  /** 長さを引いた新しい期間を返す。 */
+  subtract(input?: number | DurationParts | Duration, unit?: OpUnitType): Duration {
+    return this.#withLength(this.#ms - this.#lengthOf(input, unit));
+  }
+
+  /** 同じ長さ・同じ部分・同じロケールの別の期間。 */
+  clone(): Duration {
+    return new Duration(this.#ms, this.#parts, this.#locale);
+  }
+
+  /** この期間のロケールを返す。 */
+  locale(): LocaleName;
+  /** ロケールだけを変えた新しい期間を返す。対応していない名前は `TypeError`。 */
+  locale(name: LocaleName): Duration;
+  locale(name?: LocaleName): LocaleName | Duration {
+    if (name === undefined) return this.#locale;
+    assertLocale(name);
+    return new Duration(this.#ms, this.#parts, name);
+  }
+
+  /**
+   * 部分を、書式テンプレートに従って文字列にする。省くと `YYYY-MM-DDTHH:mm:ss`。
+   *
+   * トークンは `Y`・`YY`・`YYYY`・`M`・`MM`・`D`・`DD`・`H`・`HH`・`m`・`mm`・`s`・`ss`・`SSS`。
+   * `D` は、週を日に直して足す。不正な期間なら `Invalid Date`。
+   */
+  format(template?: string): string {
+    if (Number.isNaN(this.#ms)) return INVALID_DATE;
+    const { years, months, weeks, days, hours, minutes, seconds, milliseconds } = this.#parts;
+    const values: Readonly<Record<string, number>> = {
+      Y: years,
+      M: months,
+      D: days + weeks * 7,
+      H: hours,
+      m: minutes,
+      s: seconds,
+      S: milliseconds,
+    };
+    return (template || DEFAULT_TEMPLATE).replace(TOKENS, (token: string, escaped?: string) =>
+      escaped === undefined ? pad(values[token.charAt(0)] ?? 0, token.length) : escaped,
+    );
+  }
+
   /**
    * 長さを言い表す（`2時間`）。相対時間と同じ表を使う（BHV-9）。
    *
@@ -222,6 +322,31 @@ export class Duration {
     if (date === "" && time === "") return "P0D";
     return `${this.#ms < 0 ? "-" : ""}P${date}${time === "" ? "" : `T${time}`}`;
   }
+
+  /** `toISOString()` と同じ。不正な期間なら `null`。 */
+  toJSON(): string | null {
+    return Number.isNaN(this.#ms) ? null : this.toISOString();
+  }
+}
+
+/**
+ * 期間を日時に足すときの量。年・月・日・時・分・秒・ミリ秒の順に足す。週は日に直す。
+ * 不正な期間なら `null`。
+ */
+export function addendsOf(
+  duration: Duration,
+): readonly (readonly [NormalizedUnit, number])[] | null {
+  const parts = read(duration);
+  if (parts === null) return null;
+  return [
+    ["year", parts.years],
+    ["month", parts.months],
+    ["day", parts.days + parts.weeks * 7],
+    ["hour", parts.hours],
+    ["minute", parts.minutes],
+    ["second", parts.seconds],
+    ["millisecond", parts.milliseconds],
+  ];
 }
 
 /**
@@ -234,14 +359,13 @@ export class Duration {
  * 有限の数にならない長さは、不正な期間にする。
  */
 export function createDuration(input: unknown, unit: unknown, locale: LocaleName): Duration {
-  const invalid = (ms: number) => (Number.isFinite(ms) ? ms : Number.NaN);
   if (unit != null) {
-    const ms = invalid(Number(input) * LENGTHS[KEYS[normalizeUnit(unit as OpUnitType)]]);
+    const ms = finite(Number(input) * LENGTHS[KEYS[normalizeUnit(unit as OpUnitType)]]);
     return new Duration(ms, split(ms), locale);
   }
   if (input === undefined) return new Duration(0, ZERO, locale);
   if (typeof input === "number") {
-    const ms = invalid(input);
+    const ms = finite(input);
     return new Duration(ms, split(ms), locale);
   }
   // 配列・Date・期間などは受けない。黙って長さ 0 にしない
@@ -251,5 +375,5 @@ export function createDuration(input: unknown, unit: unknown, locale: LocaleName
     Object.getPrototypeOf(input) === Object.prototype;
   if (!plain) throw new TypeError("intay: 期間は、数値かオブジェクトから作ります");
   const { ms, parts } = fromObject(input);
-  return new Duration(invalid(ms), parts, locale);
+  return new Duration(finite(ms), parts, locale);
 }

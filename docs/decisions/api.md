@@ -34,6 +34,7 @@ intay.locale();                                  // "ja"
 - 決定:
   - default export は、関数に型だけの名前空間を重ねる。中身は `Intay`（インスタンス）と `OpUnitType`
   - 名前付き export は `createIntay`・`Intay`（クラス）と、型 `IntayStatic`・`IntayInput`・`IntayOptions`・`LocaleName`・`Unit`・`OpUnitType`
+  - 期間のために、`Duration`（クラス）と型 `DurationParts` を足した（2026-12-07 追加）
 - 理由:
   - Day.js と同じ書き方（`<関数名>.<型名>`）で型を使っているコードを、そのまま使えるようにする
   - `createIntay()` の戻り値は const なので、そのままでは名前空間を持たない

@@ -589,6 +589,81 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d.duration(3, "days").humanize()),
       c((d) => d.duration(30, "days").humanize()),
       c((d) => d.duration(5, "years").humanize()),
+      c((d) => d.duration(90, "minutes").format("HH:mm:ss")),
+      c((d) => d.duration(90, "minutes").format("H時間m分")),
+      c((d) => d.duration(90, "minutes").format(), "省くと YYYY-MM-DDTHH:mm:ss"),
+      c((d) => d.duration(400, "days").format("Y[y] M[m] D[d] H[h]")),
+      c((d) => d.duration(-90, "minutes").format("HH:mm"), "負の長さは部分ごとに - が付く"),
+      c((d) => d.duration(90, "minutes").as("hours")),
+      c((d) => d.duration(90, "minutes").get("minutes")),
+      c((d) => d.duration(20, "days").get("weeks")),
+      c((d) => d.duration(90, "minutes").valueOf()),
+      c((d) => d.duration(90, "minutes").toJSON()),
+      c((d) => JSON.stringify({ d: d.duration(90, "minutes") })),
+      c((d) => d.duration({ minutes: 90 }).add(30, "minutes").toISOString(), "足すと繰り上がる"),
+      c((d) => d.duration(1, "day").subtract(d.duration(6, "hours")).asHours()),
+      c((d) => d.duration(1, "hour").add({ minutes: 30 }).asMinutes()),
+      c((d) => d.duration(1, "hour").subtract(2, "hours").toISOString()),
+      c((d) => d.duration(90, "minutes").clone().toISOString()),
+      c((d) => d.duration(100, "minutes").locale("en").humanize()),
+      c((d) => d.isDuration(d.duration(1))),
+      c((d) => d.isDuration(5400000)),
+      c((d) =>
+        d("2026-01-31")
+          .add(d.duration({ months: 1, days: 1 }))
+          .format("YYYY-MM-DD"),
+      ),
+      c((d) => d(BASE).subtract(d.duration(90, "minutes")).format("YYYY-MM-DD HH:mm:ss.SSS")),
+      c(
+        (d) => d(BASE).add(d.duration(45, "days")).format("YYYY-MM-DD HH:mm"),
+        "1 か月と 14 日と 14 時間",
+      ),
+      differs(
+        (d) => d.duration({ minutes: 90 }).format("HH:mm"),
+        "書いていない欄は 0（Day.js は undefined と出す）",
+      ),
+      differs(
+        (d) => d.duration({ minutes: 90 }).clone().minutes(),
+        "clone は部分を変えない（Day.js は割り出し直して 30 になる）",
+      ),
+      differs(
+        (d) =>
+          d(BASE)
+            .add(d.duration({ weeks: 2 }))
+            .format("YYYY-MM-DD"),
+        "週の欄は日に直して足す（Day.js は足さない）",
+      ),
+      differs(
+        (d) => d.duration({ weeks: 2 }).format("D"),
+        "週の欄は日に直して出す（Day.js は undefined と出す）",
+      ),
+      differs(
+        (d) =>
+          d(BASE)
+            .add(d.duration({ seconds: 1, milliseconds: 1500 }))
+            .format("ss.SSS"),
+        "ミリ秒の欄は書いた数を足す（Day.js は 1000 で割った余りだけを足す）",
+      ),
+      differs(
+        (d) => d(BASE).add(d.duration(Number.NaN)).isValid(),
+        "不正な期間を足すと不正な日時（Day.js は何も足さない）",
+      ),
+      differs(
+        (d) => d.duration(90, "minutes").as("HOURS" as "hours"),
+        "一覧にない単位は TypeError（Day.js は大文字も受ける）",
+      ),
+      differs(
+        (d) => d.duration(90, "minutes").get("foo" as "hours"),
+        "一覧にない単位は TypeError（Day.js は 0）",
+      ),
+      differs(
+        (d) => d.duration(Number.NaN).toJSON(),
+        "不正な期間の toJSON は null（Day.js は P0D）",
+      ),
+      differs(
+        (d) => d.duration(100, "minutes").locale("fr").humanize(),
+        "対応していないロケール名は TypeError（Day.js は今のロケールのまま）",
+      ),
       differs(
         (d) => d.duration(Number.NaN).humanize(),
         "不正な期間は Invalid Date（Day.js は「1ヶ月」になる）",

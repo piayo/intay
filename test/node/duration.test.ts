@@ -546,3 +546,308 @@ describe("humanize", () => {
     },
   );
 });
+
+describe("期間の as・get・valueOf・toJSON", () => {
+  const d = intay.duration(90, "minutes");
+
+  test("as(unit) は as* と同じ", () => {
+    expect(d.as("hours")).toBe(1.5);
+    expect(d.as("hour")).toBe(1.5);
+    expect(d.as("h")).toBe(1.5);
+    expect(d.as("minutes")).toBe(90);
+    expect(d.as("ms")).toBe(5_400_000);
+    expect(d.as("days")).toBe(d.asDays());
+    expect(d.as("D")).toBe(d.asDays());
+    expect(d.as("weeks")).toBe(d.asWeeks());
+    expect(d.as("M")).toBe(d.asMonths());
+    expect(d.as("y")).toBe(d.asYears());
+    expect(d.as("s")).toBe(5400);
+  });
+
+  test("get(unit) は部分の取得と同じ", () => {
+    expect(d.get("hours")).toBe(1);
+    expect(d.get("h")).toBe(1);
+    expect(d.get("minutes")).toBe(30);
+    expect(d.get("m")).toBe(30);
+    expect(intay.duration(1500).get("milliseconds")).toBe(500);
+    expect(intay.duration(1500).get("s")).toBe(1);
+    expect(intay.duration(20, "days").get("weeks")).toBe(2);
+    expect(intay.duration(20, "days").get("days")).toBe(20);
+    expect(intay.duration(20, "days").get("date")).toBe(20);
+    expect(intay.duration(400, "days").get("y")).toBe(1);
+    expect(intay.duration(400, "days").get("M")).toBe(1);
+  });
+
+  test("一覧にない単位は TypeError", () => {
+    const loose = d as unknown as { as(unit: string): number; get(unit: string): number };
+    for (const unit of ["foo", "HOURS", "quarter", ""]) {
+      expect(() => loose.as(unit), unit).toThrow(TypeError);
+      expect(() => loose.get(unit), unit).toThrow(TypeError);
+    }
+  });
+
+  test("valueOf はミリ秒の長さ。数として使える", () => {
+    expect(d.valueOf()).toBe(5_400_000);
+    expect(+d + 1).toBe(5_400_001);
+    expect(intay.duration(2, "hours") > d).toBe(true);
+    expect(intay.duration(d.valueOf()).toISOString()).toBe("PT1H30M");
+  });
+
+  test("toJSON は toISOString と同じ", () => {
+    expect(d.toJSON()).toBe("PT1H30M");
+    expect(JSON.stringify({ d })).toBe('{"d":"PT1H30M"}');
+    expect(intay.duration(0).toJSON()).toBe("P0D");
+  });
+
+  test("不正な期間", () => {
+    const invalid = intay.duration(Number.NaN);
+    expect(invalid.as("hours")).toBeNaN();
+    expect(invalid.get("hours")).toBeNaN();
+    expect(invalid.get("weeks")).toBeNaN();
+    expect(invalid.get("ms")).toBeNaN();
+    expect(invalid.valueOf()).toBeNaN();
+    expect(invalid.toJSON()).toBeNull();
+    expect(JSON.stringify([invalid])).toBe("[null]");
+  });
+});
+
+describe("期間の add・subtract", () => {
+  const base = intay.duration({ minutes: 90 });
+
+  test("長さを足した新しい期間を返す。元は変えない", () => {
+    const next = base.add(30, "minutes");
+    expect(next).not.toBe(base);
+    expect(next.asMinutes()).toBe(120);
+    expect(base.asMinutes()).toBe(90);
+    expect(partsOf(base)).toEqual([0, 0, 0, 0, 0, 90, 0, 0]);
+  });
+
+  test("結果の部分は、全体の長さから割り出す", () => {
+    expect(partsOf(base.add(30, "minutes"))).toEqual([0, 0, 0, 0, 2, 0, 0, 0]);
+    expect(partsOf(base.add(0))).toEqual([0, 0, 0, 0, 1, 30, 0, 0]);
+    expect(partsOf(base.add())).toEqual([0, 0, 0, 0, 1, 30, 0, 0]);
+  });
+
+  test("相手は、ミリ秒・単位付きの数・オブジェクト・期間", () => {
+    expect(base.add(60_000).asMinutes()).toBe(91);
+    expect(base.add(1, "day").asHours()).toBe(25.5);
+    expect(base.add({ hours: 1 }).asMinutes()).toBe(150);
+    expect(base.add(intay.duration(1, "day")).asHours()).toBe(25.5);
+    expect(base.add(intay.duration({ minutes: 30 })).toISOString()).toBe("PT2H");
+    expect(base.add(1, "D").asHours()).toBe(25.5);
+  });
+
+  test("subtract は引く。負の長さにもなる", () => {
+    expect(base.subtract(30, "minutes").asMinutes()).toBe(60);
+    expect(partsOf(base.subtract(100, "minutes"))).toEqual([0, 0, 0, 0, 0, -10, 0, 0]);
+    expect(base.subtract(intay.duration(2, "hours")).toISOString()).toBe("-PT30M");
+    expect(base.subtract({ minutes: 90 }).toISOString()).toBe("P0D");
+    expect(base.subtract(60_000).asMinutes()).toBe(89);
+    expect(base.subtract().asMinutes()).toBe(90);
+  });
+
+  test("ロケールを引き継ぐ", () => {
+    const ja = createIntay({ locale: "ja" });
+    expect(ja.duration(1, "hour").add(1, "day").humanize()).toBe("1日");
+    expect(ja.duration(1, "hour").add(intay.duration(1, "day")).humanize()).toBe("1日");
+    expect(ja.duration(2, "days").subtract(1, "day").locale()).toBe("ja");
+  });
+
+  test("生成と同じ入力の規則に従う", () => {
+    const loose = base as unknown as {
+      add(input: unknown, unit?: string): Duration;
+      subtract(input: unknown, unit?: string): Duration;
+    };
+    expect(() => loose.add(1, "foo")).toThrow(TypeError);
+    expect(() => loose.add("PT1H")).toThrow(TypeError);
+    expect(() => loose.add(null)).toThrow(TypeError);
+    expect(() => loose.add({ minute: 1 })).toThrow(TypeError);
+    expect(() => loose.subtract({ hours: 1, minutes: -1 })).toThrow(TypeError);
+    expect(loose.add("2", "hours").asMinutes()).toBe(210);
+  });
+
+  test("不正な長さが絡むと、不正な期間", () => {
+    expect(base.add(Number.NaN).asMilliseconds()).toBeNaN();
+    expect(base.add(intay.duration(Number.NaN)).asMilliseconds()).toBeNaN();
+    expect(intay.duration(Number.NaN).add(1).asMilliseconds()).toBeNaN();
+    expect(base.subtract(Number.POSITIVE_INFINITY).hours()).toBeNaN();
+    expect(intay.duration(Number.MAX_VALUE).add(Number.MAX_VALUE).asMilliseconds()).toBeNaN();
+  });
+});
+
+describe("期間の clone・locale", () => {
+  const ja = createIntay({ locale: "ja" });
+
+  test("clone は、長さも部分もロケールも同じ別の期間", () => {
+    const d = ja.duration({ minutes: 90 });
+    const copy = d.clone();
+    expect(copy).not.toBe(d);
+    expect(copy).toBeInstanceOf(Duration);
+    expect(partsOf(copy)).toEqual(partsOf(d));
+    expect(copy.minutes()).toBe(90);
+    expect(copy.toISOString()).toBe("PT90M");
+    expect(copy.locale()).toBe("ja");
+  });
+
+  test("locale() はロケールを返す", () => {
+    expect(ja.duration(1).locale()).toBe("ja");
+    expect(intay.duration(1).locale()).toBe("en");
+  });
+
+  test("locale(name) は、ロケールだけを変えた新しい期間を返す", () => {
+    const d = ja.duration({ minutes: 90 });
+    const english = d.locale("en");
+    expect(english).not.toBe(d);
+    expect(english.humanize()).toBe("2 hours");
+    expect(english.locale()).toBe("en");
+    expect(english.minutes()).toBe(90);
+    expect(d.humanize()).toBe("2時間");
+    expect(d.locale()).toBe("ja");
+  });
+
+  test("対応していないロケール名は TypeError", () => {
+    const loose = ja.duration(1) as unknown as { locale(name: unknown): unknown };
+    for (const name of ["fr", "ja-JP", "JA", "", null, 1]) {
+      expect(() => loose.locale(name), String(name)).toThrow(TypeError);
+    }
+  });
+});
+
+describe("isDuration", () => {
+  test("期間なら true", () => {
+    expect(intay.isDuration(intay.duration(1))).toBe(true);
+    expect(intay.isDuration(intay.duration(Number.NaN))).toBe(true);
+    expect(intay.isDuration(createIntay({ locale: "ja" }).duration(1))).toBe(true);
+    expect(createIntay({ locale: "ja" }).isDuration(intay.duration(1))).toBe(true);
+  });
+
+  test("ほかは false", () => {
+    for (const value of [5_400_000, "PT1H30M", {}, { hours: 1 }, null, undefined, intay()]) {
+      expect(intay.isDuration(value)).toBe(false);
+    }
+  });
+
+  test("型を絞り込む", () => {
+    const value: unknown = intay.duration(90, "minutes");
+    expect(intay.isDuration(value) ? value.asMinutes() : 0).toBe(90);
+  });
+});
+
+describe("期間の format", () => {
+  const d = intay.duration({ years: 1, months: 2, days: 3, hours: 4, minutes: 5, seconds: 6.789 });
+  const long = intay.duration(37_065_906_789);
+
+  test("省くと YYYY-MM-DDTHH:mm:ss", () => {
+    expect(long.format()).toBe("0001-02-03T04:05:06");
+    expect(intay.duration(90, "minutes").format()).toBe("0000-00-00T01:30:00");
+    expect(intay.duration(0).format()).toBe("0000-00-00T00:00:00");
+    expect(intay.duration(90, "minutes").format("")).toBe("0000-00-00T01:30:00");
+  });
+
+  test("各トークン", () => {
+    expect(long.format("Y YY YYYY | M MM | D DD | H HH | m mm | s ss | SSS")).toBe(
+      "1 01 0001 | 2 02 | 3 03 | 4 04 | 5 05 | 6 06 | 789",
+    );
+    expect(d.format("s")).toBe("6.789");
+    expect(intay.duration(90, "minutes").format("HH:mm:ss")).toBe("01:30:00");
+    expect(intay.duration(90, "minutes").format("H時間m分")).toBe("1時間30分");
+    expect(intay.duration(1500).format("s.SSS")).toBe("1.500");
+    expect(intay.duration(5).format("SSS")).toBe("005");
+    expect(intay.duration(400, "days").format("Y[y] M[m] D[d] H[h]")).toBe("1y 1m 4d 14h");
+  });
+
+  test("[...] の中と、トークンでない文字は、そのまま出す", () => {
+    expect(long.format("[H]H h T d dd A Z SS S")).toBe("H4 h T d dd A Z SS S");
+    expect(long.format("YYYYY MMM DDD HHH")).toBe("00011 022 033 044");
+    expect(long.format("[HH:mm] HH:mm")).toBe("HH:mm 04:05");
+  });
+
+  test("オブジェクトから作った期間は、書いた欄をそのまま出す。ない欄は 0", () => {
+    expect(intay.duration({ minutes: 90 }).format("HH:mm")).toBe("00:90");
+    expect(intay.duration({ hours: 1.5 }).format("HH:mm")).toBe("1.5:00");
+    expect(intay.duration({ hours: 100 }).format("HH:mm:ss.SSS")).toBe("100:00:00.000");
+    expect(intay.duration({ seconds: 1, milliseconds: 1500 }).format("s SSS")).toBe("1 1500");
+  });
+
+  test("D は、週を日に直して足す", () => {
+    expect(intay.duration({ weeks: 2 }).format("D DD")).toBe("14 14");
+    expect(intay.duration({ weeks: 1, days: 2 }).format("D")).toBe("9");
+    expect(intay.duration(2, "weeks").format("D")).toBe("14");
+  });
+
+  test("負の長さは、各部分に - が付く", () => {
+    expect(intay.duration(-90, "minutes").format("HH:mm")).toBe("-1:-30");
+    expect(intay.duration(-90, "minutes").format("H:m")).toBe("-1:-30");
+    expect(intay.duration(-5, "seconds").format("ss SSS")).toBe("-5 000");
+  });
+
+  test("不正な期間は Invalid Date", () => {
+    expect(intay.duration(Number.NaN).format()).toBe("Invalid Date");
+    expect(intay.duration(Number.NaN).format("HH:mm")).toBe("Invalid Date");
+  });
+});
+
+describe("Day.js と同じ結果: format・add・subtract・as・get・toJSON", () => {
+  const TEMPLATES = [
+    undefined,
+    "",
+    "Y YY YYYY | M MM | D DD | H HH | m mm | s ss | SSS",
+    "HH:mm:ss",
+    "H時間m分s秒",
+    "[H]H h T d dd A Z YYYYY MMM DDD HHH SS S",
+    "D[d] H[h]",
+  ];
+  const NAMES = ["years", "months", "weeks", "days", "hours", "minutes", "seconds", "ms"] as const;
+  const AMOUNTS = [0, 1, -1, 1500, 90 * MINUTE, 36 * HOUR, 45 * DAY, 400 * DAY, 1234.5678];
+
+  test("数値から作った期間", () => {
+    for (const ms of [...LENGTHS, ...LENGTHS.map((length) => -length)]) {
+      const mine = intay.duration(ms);
+      const theirs = dayjs.duration(ms);
+      for (const template of TEMPLATES) {
+        expect(mine.format(template), `${ms} ${template}`).toBe(theirs.format(template));
+      }
+      for (const name of NAMES) {
+        expect(mine.as(name), `${ms} as ${name}`).toBe(theirs.as(name));
+        expect(mine.get(name), `${ms} get ${name}`).toBe(theirs.get(name));
+      }
+      expect(mine.toJSON(), `${ms}`).toBe(theirs.toJSON());
+      expect(mine.valueOf(), `${ms}`).toBe(theirs.valueOf());
+      for (const amount of AMOUNTS) {
+        const label = `${ms} ± ${amount}`;
+        expect(partsOf(mine.add(amount)), label).toEqual(partsOf(theirs.add(amount)));
+        expect(partsOf(mine.subtract(amount)), label).toEqual(partsOf(theirs.subtract(amount)));
+        expect(mine.add(amount, "minutes").toISOString(), label).toBe(
+          theirs.add(amount, "minutes").toISOString(),
+        );
+        expect(mine.subtract(intay.duration(amount)).asMilliseconds(), label).toBe(
+          theirs.subtract(dayjs.duration(amount)).asMilliseconds(),
+        );
+        expect(mine.add({ hours: 1, minutes: 30 }).asMilliseconds(), label).toBe(
+          theirs.add({ hours: 1, minutes: 30 }).asMilliseconds(),
+        );
+      }
+    }
+  });
+
+  test("オブジェクトから作った期間（すべての欄を書いたもの）", () => {
+    // Day.js は、書いていない欄を format で undefined と出す（BHV-10）。すべて書いたものだけを比べる
+    const objects: DurationParts[] = [
+      { years: 1, months: 2, days: 3, hours: 4, minutes: 5, seconds: 6, milliseconds: 7 },
+      { years: 0, months: 0, days: 0, hours: 0, minutes: 90, seconds: 0, milliseconds: 0 },
+      { years: 0, months: 14, days: 45, hours: 30, minutes: 0, seconds: 75, milliseconds: 5 },
+      { years: -1, months: -2, days: -3, hours: -4, minutes: -5, seconds: -6, milliseconds: -7 },
+    ];
+    for (const object of objects) {
+      const mine = intay.duration(object);
+      const theirs = dayjs.duration(object);
+      for (const template of TEMPLATES) {
+        expect(mine.format(template), `${JSON.stringify(object)} ${template}`).toBe(
+          theirs.format(template),
+        );
+      }
+      for (const name of NAMES) expect(mine.get(name), name).toBe(theirs.get(name));
+      expect(partsOf(mine.add(1, "day"))).toEqual(partsOf(theirs.add(1, "day")));
+    }
+  });
+});

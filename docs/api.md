@@ -143,12 +143,15 @@ intay("2024-02-10").daysInMonth();                  // 29
 
 - `date`（`D`）は `day` と同じ
 - `NaN` と `Infinity` を足すと、不正な日時になる
+- 期間（[§12](#12-期間)）も渡せる。`add(duration)` は、期間の部分を年・月・日・時・分・秒・ミリ秒の順に、上の表の足し方で足す。週の欄は日に直す
 
 ```ts
 intay("2026-01-31").add(1, "month").format("YYYY-MM-DD");   // "2026-02-28"
 intay("2024-02-29").add(1, "year").format("YYYY-MM-DD");    // "2025-02-28"
 intay("2026-12-04").subtract(90, "minute").format("HH:mm"); // "22:30"
 intay("2026-12-04").add(1.5, "day").format("YYYY-MM-DD");   // "2026-12-06"
+intay("2026-01-31").add(intay.duration({ months: 1, days: 1 })).format("YYYY-MM-DD");  // "2026-03-01"
+intay("2026-12-04").subtract(intay.duration(90, "minutes")).format("HH:mm");           // "22:30"
 ```
 
 ## 6. 開始・終了
@@ -429,8 +432,16 @@ intay("2027-01-19").from("2026-12-04");  // "2ヶ月後"
 |---|---|
 | `asMilliseconds()` `asSeconds()` `asMinutes()` `asHours()` `asDays()` `asWeeks()` `asMonths()` `asYears()` | 期間全体をその単位で表した数 |
 | `milliseconds()` `seconds()` `minutes()` `hours()` `days()` `weeks()` `months()` `years()` | その単位の部分 |
+| `as(unit)` / `get(unit)` | 単位を名前で指定する。`as("hours")` は `asHours()`、`get("hours")` は `hours()` と同じ |
+| `valueOf()` | `asMilliseconds()` と同じ |
 | `humanize(withSuffix?)` | 長さの言い表し（[§12.3](#123-humanize)） |
-| `toISOString()` | ISO 8601 の期間（`PT1H30M`） |
+| `format(template?)` | 部分を書式で出す（[§12.4](#124-formattemplate)） |
+| `toISOString()` / `toJSON()` | ISO 8601 の期間（`PT1H30M`） |
+| `add(input, unit?)` / `subtract(input, unit?)` | 長さを足した・引いた新しい期間（[§12.5](#125-addsubtract)） |
+| `clone()` | 同じ長さ・同じ部分・同じロケールの別の期間 |
+| `locale()` / `locale(name)` | ロケールを返す。名前を渡すと、ロケールだけを変えた新しい期間を返す |
+
+`intay.isDuration(value)` は、値が期間なら `true` を返す。期間は、日時に足すこともできる（[§5](#5-算術)）。
 
 ```ts
 intay.duration(90, "minutes").asHours();       // 1.5
@@ -478,7 +489,7 @@ intay.duration(-90, "minutes").toISOString();           // "-PT1H30M"
 
 ### 12.3 `humanize()`
 
-長さを、相対時間と同じ表（[§11](#11-相対時間)）で言い表す。言葉は、期間を作った関数のロケールで決まる。
+長さを、相対時間と同じ表（[§11](#11-相対時間)）で言い表す。言葉は、期間のロケールで決まる。期間は、作った関数のロケールを持つ。
 
 - 期間そのものの長さだけで決まる。現在時刻は見ない。月と年は、[§12.1](#121-長さと部分) の固定の長さで数える
 - 既定では「前」「後」を付けない。`withSuffix` に `true` を渡すと付ける。正の長さは「後」、0 と負の長さは「前」
@@ -491,15 +502,57 @@ intay.duration(46, "days").humanize();          // "2ヶ月"
 intay.duration(18, "months").humanize();        // "2年"
 ```
 
-### 12.4 不正な期間
+### 12.4 `format(template?)`
+
+部分を、書式テンプレートに従って文字列にする。省くと `YYYY-MM-DDTHH:mm:ss`。
+
+| トークン | 出力 |
+|---|---|
+| `Y` `YY` `YYYY` | 年の部分。`YY` は 2 桁、`YYYY` は 4 桁に 0 で埋める |
+| `M` `MM` | 月の部分 |
+| `D` `DD` | 日の部分。週の欄があれば、日に直して足す |
+| `H` `HH` | 時の部分 |
+| `m` `mm` | 分の部分 |
+| `s` `ss` | 秒の部分 |
+| `SSS` | ミリ秒の部分。3 桁に 0 で埋める |
+
+- 出すのは部分で、全体の長さではない。25 時間の `H` は 1 になる（日の部分が 1）
+- `[...]` の中と、トークンでない文字は、そのまま出す
+- 負の長さは、部分ごとに `-` が付く
+
+```ts
+intay.duration(90, "minutes").format("HH:mm:ss");     // "01:30:00"
+intay.duration(90, "minutes").format("H時間m分");      // "1時間30分"
+intay.duration(25, "hours").format("D[日] H[時間]");   // "1日 1時間"
+intay.duration({ minutes: 90 }).format("HH:mm");      // "00:90"
+intay.duration(90, "minutes").format();               // "0000-00-00T01:30:00"
+```
+
+### 12.5 `add`・`subtract`
+
+相手の長さを足した（引いた）新しい期間を返す。相手には、期間か、生成と同じ入力（数値・単位付きの数・オブジェクト）を渡せる。
+
+- 結果の部分は、全体の長さから割り出す。オブジェクトから作った期間に足しても、結果は繰り上がる
+- ロケールは引き継ぐ
+
+```ts
+intay.duration(90, "minutes").add(30, "minutes").asHours();                 // 2
+intay.duration({ minutes: 90 }).add(30, "minutes").toISOString();           // "PT2H"
+intay.duration(1, "day").subtract(intay.duration(6, "hours")).asHours();    // 18
+```
+
+### 12.6 不正な期間
 
 長さが有限の数にならないとき（`NaN`・`Infinity`）は、不正な期間になる。不正な日時どうしの `diff` を渡したときなど。
 
 | 操作 | 結果 |
 |---|---|
-| `as*`・部分 | `NaN` |
-| `humanize()` | `"Invalid Date"` |
+| `as*`・`as()`・部分・`get()`・`valueOf()` | `NaN` |
+| `humanize()`・`format()` | `"Invalid Date"` |
 | `toISOString()` | `RangeError` を投げる |
+| `toJSON()` | `null` |
+| `add`・`subtract` | 不正な期間のまま |
+| 日時に足す | 不正な日時 |
 
 ## 13. ロケール
 
@@ -568,6 +621,8 @@ intay("2026-12-04").locale("en").format("dddd, MMMM D");  // "Friday, December 4
 | `Unit` | 単位の正式名 |
 | `UnitType` | `get`・`set` に渡せる単位（別名を含む。週はない） |
 | `OpUnitType` | `add`・`startOf` などに渡せる単位（別名を含む） |
+| `Duration` | 期間（クラス） |
+| `DurationParts` | 期間を作るオブジェクト（`{ hours: 1, minutes: 30 }`） |
 
 default export は、型の名前空間 `Intay` と `OpUnitType` も持つ。
 

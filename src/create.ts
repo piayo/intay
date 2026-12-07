@@ -1,4 +1,4 @@
-import { createDuration, type Duration, type DurationParts } from "./duration.js";
+import { createDuration, Duration, type DurationParts } from "./duration.js";
 import { toZoned } from "./input.js";
 import { Intay, type IntayInput } from "./instance.js";
 import { assertLocale } from "./locale/index.js";
@@ -24,6 +24,8 @@ export interface IntayStatic {
    * - なし: 長さ 0
    */
   duration(input?: number | DurationParts, unit?: OpUnitType): Duration;
+  /** 期間なら true。 */
+  isDuration(value: unknown): value is Duration;
 }
 
 /**
@@ -54,5 +56,6 @@ export function createIntay(options: IntayOptions): IntayStatic {
     locale: (): LocaleName => locale,
     duration: (input?: number | DurationParts, unit?: OpUnitType): Duration =>
       createDuration(input, unit, locale),
+    isDuration: (value: unknown): value is Duration => value instanceof Duration,
   });
 }

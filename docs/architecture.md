@@ -35,15 +35,16 @@ src/
 ├── format.ts      # 書式テンプレートの出力（済）
 ├── parse.ts       # 書式を指定した解析（済）
 ├── relative.ts    # 相対時間の言い表し: 差を数える関数を受け取り、文字列にする（済）
-├── duration.ts    # 期間: 生成・as*・部分・toISOString・humanize（済）。format・add などは Phase 6 の続き
+├── duration.ts    # 期間: 生成・as*・部分・humanize・format・add など（済）
 └── locale/        # ロケール表: 名前は Intl から作る。相対時間の文字列表は自前で持つ（済）
     ├── index.ts   # 名前の表を作って持つ。ロケール名を確かめる
     ├── ja.ts      # ja だけの規則と、相対時間の文字列表
     └── en.ts      # en だけの規則と、相対時間の文字列表
 ```
 
-- 依存の向き: `index → create → (instance, parse, duration) → (input, format, relative) → (units, locale)`
+- 依存の向き: `index → create → (instance, parse) → duration → (input, format, relative) → (units, locale)`
 - `duration` は、日時（`instance`・`input`）に依存しない。`humanize` は `relative` に、固定の長さで数える関数を渡す
+- `instance` は、期間を足すために `duration` に依存する。期間の部分は、`duration.ts` が出す関数（`addendsOf`）を通して読む。公開の API には出さない
 - 循環を作らない
 
 ## 3. 実装方針

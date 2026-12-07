@@ -1,3 +1,4 @@
+import { addendsOf, Duration } from "./duration.js";
 import { DEFAULT_TEMPLATE, format, INVALID_DATE } from "./format.js";
 import { fromEpochMilliseconds, orInvalid, toZoned } from "./input.js";
 import { assertLocale } from "./locale/index.js";
@@ -372,15 +373,35 @@ export class Intay {
     return this.#zdt?.daysInMonth ?? Number.NaN;
   }
 
-  /** 量を足した新しいインスタンスを返す。単位を省くとミリ秒。 */
-  add(value: number, unit?: OpUnitType): Intay {
+  /** 期間の部分を、年から順に足す（`sign` が -1 なら引く）。不正な期間なら不正な日時。 */
+  #addDuration(duration: Duration, sign: 1 | -1): Intay {
+    const addends = addendsOf(duration);
+    return this.#map((zdt) => {
+      if (addends === null) return null;
+      let result = zdt;
+      for (const [unit, amount] of addends) {
+        if (!Number.isFinite(amount)) return null;
+        result = add(result, sign * amount, unit);
+      }
+      return result;
+    });
+  }
+
+  /**
+   * 量を足した新しいインスタンスを返す。単位を省くとミリ秒。
+   *
+   * 期間を渡すと、その部分を年・月・日・時・分・秒・ミリ秒の順に足す。
+   */
+  add(value: number | Duration, unit?: OpUnitType): Intay {
+    if (value instanceof Duration) return this.#addDuration(value, 1);
     const normalized = unit === undefined ? "millisecond" : normalizeUnit(unit);
     const amount = Number(value);
     return this.#map((zdt) => (Number.isFinite(amount) ? add(zdt, amount, normalized) : null));
   }
 
-  /** 量を引いた新しいインスタンスを返す。単位を省くとミリ秒。 */
-  subtract(value: number, unit?: OpUnitType): Intay {
+  /** 量を引いた新しいインスタンスを返す。単位を省くとミリ秒。期間も渡せる。 */
+  subtract(value: number | Duration, unit?: OpUnitType): Intay {
+    if (value instanceof Duration) return this.#addDuration(value, -1);
     return this.add(-Number(value), unit);
   }
 
