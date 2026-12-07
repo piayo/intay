@@ -1,8 +1,9 @@
 /**
- * ロケールごとの名前（BHV-5）。
+ * ロケールごとの名前と文字列。
  *
- * 月名・曜日・午前午後は `Intl.DateTimeFormat` から作る。Intl にない規則だけを、
- * ロケールごとのファイルに置く。作った表は、ロケールごとに 1 度だけ作って持つ。
+ * - 月名・曜日・午前午後は `Intl.DateTimeFormat` から作る（BHV-5）。Intl にない規則だけを、
+ *   ロケールごとのファイルに置く。作った表は、ロケールごとに 1 度だけ作って持つ
+ * - 相対時間の文字列表は、ロケールごとのファイルに持つ（BHV-1）
  */
 import type { LocaleName } from "../types.js";
 import * as en from "./en.js";
@@ -24,7 +25,37 @@ export interface Names {
   readonly meridiem: readonly string[];
 }
 
-const RULES = { ja, en } satisfies Record<LocaleName, unknown>;
+/**
+ * 相対時間の文字列表。`%d` は数、`%s` は言い表し（`3日` など）に置き換える。
+ *
+ * 1 文字の欄は 1 つぶん（`1分`）、2 文字の欄は 2 つ以上（`%d分`）の言い表し。
+ */
+export interface RelativeTime {
+  /** 未来（`%s後`） */
+  readonly future: string;
+  /** 過去（`%s前`） */
+  readonly past: string;
+  /** 数秒 */
+  readonly s: string;
+  readonly m: string;
+  readonly mm: string;
+  readonly h: string;
+  readonly hh: string;
+  readonly d: string;
+  readonly dd: string;
+  readonly M: string;
+  readonly MM: string;
+  readonly y: string;
+  readonly yy: string;
+}
+
+/** ロケールごとのファイルが持つもの。 */
+interface Rules {
+  readonly weekdayMin: (names: { readonly long: string; readonly short: string }) => string;
+  readonly relativeTime: RelativeTime;
+}
+
+const RULES = { ja, en } satisfies Record<LocaleName, Rules>;
 
 /** 対応しているロケールの名前かを確かめる。ほかは `TypeError`。 */
 export function assertLocale(name: unknown): asserts name is LocaleName {
@@ -74,4 +105,9 @@ export function namesOf(locale: LocaleName): Names {
     cache.set(locale, names);
   }
   return names;
+}
+
+/** ロケールの相対時間の文字列表。 */
+export function relativeTimeOf(locale: LocaleName): RelativeTime {
+  return RULES[locale].relativeTime;
 }

@@ -44,8 +44,8 @@
 | 1 | 基盤 | package・TypeScript・ビルド・テスト（Node.js とブラウザ）・lint・整形・エクスポート・確認ページ | 完了 |
 | 2 | Core | 全入力の生成、取得・設定、`add`・`subtract`、`startOf`・`endOf`、変換（`toDate` `toISOString` `unix` `clone` など）、数字と記号だけの書式トークン | 完了 |
 | 3 | 書式 | 名前を出す書式トークン（月名・曜日・午前午後）、ロケール表、書式を指定した解析 | 完了 |
-| 4 | 比較・差分 | `isBefore` などの比較、`isBetween`、`diff` | 完了（ユーザーの確認待ち） |
-| 5 | 相対時間 | `from`・`to`・`fromNow`・`toNow` | 未着手 |
+| 4 | 比較・差分 | `isBefore` などの比較、`isBetween`、`diff` | 完了 |
+| 5 | 相対時間 | `from`・`to`・`fromNow`・`toNow` | 完了（ユーザーの確認待ち） |
 | 6 | 期間 | `duration`、`as*`、`humanize`、`Intl.DurationFormat` との連携 | 未着手 |
 | 7 | 追加機能 | 必要と分かったものだけ。UTC・タイムゾーン・週・四半期・Temporal 型との相互変換 | 未着手 |
 | 8 | 置き換えの検証 | Day.js を使う実際のコードを Intay に置き換えて動かす。差の一覧、ブラウザでの確認、バンドルサイズの比較 | 未着手 |

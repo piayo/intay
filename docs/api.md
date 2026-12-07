@@ -365,38 +365,48 @@ intay("2026-02-30", "YYYY-MM-DD", true).isValid();      // false
 
 ## 11. 相対時間
 
-**未実装**
-
 | メソッド | 意味 |
 |---|---|
-| `from(other, withoutSuffix?)` | `other` から見たこの日時 |
-| `to(other, withoutSuffix?)` | この日時から見た `other` |
-| `fromNow(withoutSuffix?)` / `toNow(withoutSuffix?)` | `other` が現在時刻のとき |
+| `from(other?, withoutSuffix?)` | `other` から見たこの日時 |
+| `to(other?, withoutSuffix?)` | この日時から見た `other` |
+| `fromNow(withoutSuffix?)` | 現在時刻から見たこの日時 |
+| `toNow(withoutSuffix?)` | この日時から見た現在時刻 |
 
-差は四捨五入して、次の表で言い表す。
+- `other` には、[生成](#3-生成)と同じ入力を渡せる。省くと現在時刻
+- 過去は `〜前` / `… ago`、未来は `〜後` / `in …`。差が 0 のときは過去として扱う
+- `withoutSuffix` に `true` を渡すと、「前」「後」を付けない
+- 言葉は、このインスタンスのロケールで決まる。`other` のロケールは見ない
+- 不正な日時が絡むと、`"Invalid Date"`
+
+```ts
+intay("2026-12-01").from("2026-12-04");               // "3日前"
+intay("2026-12-04 00:01:30").from("2026-12-04");      // "2分後"
+intay("2026-12-04").to("2026-12-07");                 // "3日後"
+intay("2026-12-04").to("2026-12-07", true);           // "3日"
+intay("2026-12-04").locale("en").from("2026-12-01");  // "in 3 days"
+```
+
+差は、次の表で言い表す。N は、差をその単位で数えて四捨五入した数（数え方は [§8](#8-差分)）。
 
 | 差 | ja | en |
 |---|---|---|
-| 0〜44 秒 | `数秒` | `a few seconds` |
-| 45〜89 秒 | `1分` | `a minute` |
-| 90 秒〜44 分 | `N分` | `N minutes` |
-| 45〜89 分 | `1時間` | `an hour` |
-| 90 分〜21 時間 | `N時間` | `N hours` |
-| 22〜35 時間 | `1日` | `a day` |
-| 36 時間〜25 日 | `N日` | `N days` |
-| 26〜45 日 | `1ヶ月` | `a month` |
-| 46 日〜10 か月 | `Nヶ月` | `N months` |
-| 11〜17 か月 | `1年` | `a year` |
+| 44.5 秒未満 | `数秒` | `a few seconds` |
+| 44.5 秒〜90 秒未満 | `1分` | `a minute` |
+| 90 秒〜44.5 分未満 | `N分` | `N minutes` |
+| 44.5 分〜90 分未満 | `1時間` | `an hour` |
+| 90 分〜21.5 時間未満 | `N時間` | `N hours` |
+| 21.5 時間〜36 時間未満 | `1日` | `a day` |
+| 36 時間〜25.5 日未満 | `N日` | `N days` |
+| 25.5 日〜45.5 日未満 | `1ヶ月` | `a month` |
+| 45.5 日〜10.5 か月未満 | `Nヶ月`（N が 1 なら `1ヶ月`） | `N months`（`a month`） |
+| 10.5 か月〜18 か月未満 | `1年` | `a year` |
 | 18 か月〜 | `N年` | `N years` |
 
-- 接尾辞: 過去は `〜前` / `… ago`、未来は `〜後` / `in …`。差が 0 のときは過去として扱う
-- `withoutSuffix` に `true` を渡すと、接尾辞を付けない
+45.5 日以上の差は、月の差を四捨五入して数える。月の長さによって、46 日の差が `1ヶ月` にも `2ヶ月` にもなる。
 
 ```ts
-const base = intay("2026-12-04");
-base.subtract(3, "day").from(base);       // "3日前"
-base.add(90, "second").from(base);        // "2分後"
-base.to(base.add(3, "day"), true);        // "3日"
+intay("2026-09-01").from("2026-07-17");  // "1ヶ月後"
+intay("2027-01-19").from("2026-12-04");  // "2ヶ月後"
 ```
 
 ## 12. 期間
@@ -473,6 +483,7 @@ intay("2026-12-04").locale("en").format("dddd, MMMM D");  // "Friday, December 4
 | `format()` | `"Invalid Date"` |
 | `valueOf()`・取得系 | `NaN` |
 | 比較 | `false` |
+| `from`・`to`・`fromNow`・`toNow` | `"Invalid Date"` |
 | `add`・`startOf` など | 不正な日時のまま |
 | `diff` | `NaN` |
 | `toJSON()` | `null` |

@@ -502,7 +502,7 @@ export const CATEGORIES: readonly Category[] = [
   {
     id: "relative",
     title: "相対時間",
-    note: "閾値（45 秒・90 秒・45 分・90 分・22 時間・36 時間・26 日・46 日・11 か月・18 か月）の前後",
+    note: "境（45 秒・90 秒・45 分・90 分・22 時間・36 時間・26 日・46 日・11 か月・18 か月）の前後",
     cases: [
       ...(
         [
@@ -534,7 +534,35 @@ export const CATEGORIES: readonly Category[] = [
         c((d) => d(BASE).add(n, unit).from(d(BASE)), `${n} ${unit} 後`),
         c((d) => d(BASE).to(d(BASE).add(n, unit), true), `${n} ${unit}（接尾辞なし）`),
       ]),
-      c((d) => d(null).from(d(BASE))),
+      c((d) => d(BASE).from(d(BASE)), "差が 0 のときは過去"),
+      c((d) => d(BASE).add(44499, "millisecond").from(d(BASE)), "四捨五入して 44 秒"),
+      c((d) => d(BASE).add(44500, "millisecond").from(d(BASE)), "四捨五入して 45 秒"),
+      c((d) => d("2026-09-01").from(d("2026-07-17")), "46 日でも、1.5 か月未満なら 1 か月"),
+      c((d) => d("2027-01-19").from(d("2026-12-04")), "46 日で、ちょうど 1.5 か月"),
+      c((d) => d(BASE).from("2026-12-01"), "文字列も受ける"),
+      c((d) => d(BASE).to(d(BASE).subtract(3, "day"))),
+      c((d) =>
+        d("2000-01-01")
+          .fromNow()
+          .endsWith(d.locale() === "ja" ? "年前" : "years ago"),
+      ),
+      c((d) =>
+        d("2000-01-01")
+          .toNow()
+          .endsWith(d.locale() === "ja" ? "年後" : "years"),
+      ),
+      c((d) => d("2000-01-01").fromNow(true) === d("2000-01-01").toNow(true)),
+      c((d) => d().fromNow(), "現在時刻との差は 0"),
+      c((d) => d().add(100, "minute").from(undefined), "undefined は現在時刻"),
+      differs(
+        (d) => d(null).from(d(BASE)),
+        "不正な日時は Invalid Date（Day.js は「1ヶ月前」になる）",
+      ),
+      differs(
+        (d) => d(BASE).to(d("abc"), true),
+        "不正な日時は Invalid Date（Day.js は「1ヶ月」になる）",
+      ),
+      differs((d) => d("abc").fromNow(), "不正な日時は Invalid Date（Day.js は「1ヶ月前」になる）"),
     ],
   },
   {

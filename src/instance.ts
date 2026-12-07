@@ -1,6 +1,7 @@
 import { DEFAULT_TEMPLATE, format } from "./format.js";
 import { fromEpochMilliseconds, orInvalid, toZoned } from "./input.js";
 import { assertLocale } from "./locale/index.js";
+import { relativeTime } from "./relative.js";
 import type { LocaleName, OpUnitType, UnitType } from "./types.js";
 import { MILLISECONDS, normalizeUnit, type NormalizedUnit } from "./units.js";
 
@@ -206,6 +207,22 @@ function diff(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime, unit: Normal
     default:
       return (a.epochMilliseconds - b.epochMilliseconds) / MILLISECONDS[unit];
   }
+}
+
+/** 不正な日時を文字列にしたもの。 */
+const INVALID_DATE = "Invalid Date";
+
+/** `from` から見た `to` を言い表す（BHV-9）。どちらかが不正なら `Invalid Date`。 */
+function relative(
+  from: Temporal.ZonedDateTime | null,
+  to: Temporal.ZonedDateTime | null,
+  locale: LocaleName,
+  withoutSuffix: boolean | undefined,
+): string {
+  if (from === null || to === null) return INVALID_DATE;
+  // 表せる範囲の端では、月の差を数えられないことがある
+  const diffIn = (unit: NormalizedUnit) => orInvalid(() => diff(to, from, unit)) ?? Number.NaN;
+  return relativeTime(diffIn, locale, Boolean(withoutSuffix)) ?? INVALID_DATE;
 }
 
 /** `isBetween` の両端の指定。1 文字目が `a`、2 文字目が `b`。`[` `]` は含む、`(` `)` は含まない。 */
@@ -479,9 +496,34 @@ export class Intay {
    * 不正な日時なら `Invalid Date`。
    */
   format(template?: string): string {
-    if (this.#zdt === null) return "Invalid Date";
+    if (this.#zdt === null) return INVALID_DATE;
     // 空文字列も、省いたときと同じ書式にする
     return format(this.#zdt, template || DEFAULT_TEMPLATE, this.#locale);
+  }
+
+  /**
+   * 相手から見たこの日時を言い表す（`3日前`・`2時間後`）。相手を省くと現在時刻。
+   *
+   * `withoutSuffix` が真なら、「前」「後」を付けない（`3日`）。
+   * 不正な日時が絡むと `Invalid Date`。
+   */
+  from(other?: IntayInput, withoutSuffix?: boolean): string {
+    return relative(Intay.#zdtOf(other), this.#zdt, this.#locale, withoutSuffix);
+  }
+
+  /** この日時から見た相手を言い表す。`from` の逆向き。 */
+  to(other?: IntayInput, withoutSuffix?: boolean): string {
+    return relative(this.#zdt, Intay.#zdtOf(other), this.#locale, withoutSuffix);
+  }
+
+  /** 現在時刻から見たこの日時を言い表す。`from()` と同じ。 */
+  fromNow(withoutSuffix?: boolean): string {
+    return this.from(undefined, withoutSuffix);
+  }
+
+  /** この日時から見た現在時刻を言い表す。`to()` と同じ。 */
+  toNow(withoutSuffix?: boolean): string {
+    return this.to(undefined, withoutSuffix);
   }
 
   /** `Date#toUTCString()` と同じ形（`Fri, 04 Dec 2026 06:07:09 GMT`）。不正な日時なら `Invalid Date`。 */

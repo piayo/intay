@@ -34,12 +34,12 @@ src/
 ├── units.ts       # 単位名の正規化（済）
 ├── format.ts      # 書式テンプレートの出力（済）
 ├── parse.ts       # 書式を指定した解析（済）
-├── relative.ts    # from / to / fromNow / toNow（Phase 5）
+├── relative.ts    # 相対時間の言い表し: 差を数える関数を受け取り、文字列にする（済）
 ├── duration.ts    # 期間（Phase 6）
-└── locale/        # ロケール表: 名前は Intl から作る（済）。相対時間の文字列表は自前で持つ（Phase 5）
+└── locale/        # ロケール表: 名前は Intl から作る。相対時間の文字列表は自前で持つ（済）
     ├── index.ts   # 名前の表を作って持つ。ロケール名を確かめる
-    ├── ja.ts      # ja だけの規則
-    └── en.ts      # en だけの規則
+    ├── ja.ts      # ja だけの規則と、相対時間の文字列表
+    └── en.ts      # en だけの規則と、相対時間の文字列表
 ```
 
 - 依存の向き: `index → create → (instance, parse) → (input, format, relative) → (units, locale)`
@@ -55,6 +55,7 @@ src/
 | 境界 | 日以上の `startOf` は、`PlainDate` を丸めてから `toZonedDateTime()` でその日の最初の時点にする。`endOf` は次の境界から 1 ミリ秒引く。時以下は `with()` で下の欄を 0 または最大にする |
 | 比較 | 両方を `startOf(unit)` してから、時点を比べる（[BHV-7](decisions/behavior.md#bhv-7-比較の規則)）。単位がなければ、ミリ秒の `startOf`（何もしない）になる。比べた結果は負・0・正の数で持ち、不正な日時は `NaN` にする。`NaN` との比較はどれも偽になるので、不正な日時の分岐が要らない |
 | 差分 | 時以下は `epochMilliseconds` の差、日と週はそれにオフセットの差を足したものを、単位の長さで割る。月と年は、`ZonedDateTime.add()` で月を足した日時を基準にして数える（[BHV-8](decisions/behavior.md#bhv-8-差分の数え方)）。Temporal の `until()` は使わない |
+| 相対時間 | `relative.ts` は日時を知らない。差を単位ごとに数える関数を `instance.ts` から受け取り、[BHV-9](decisions/behavior.md#bhv-9-相対時間の判定) の表で言い表す。`instance → relative` の向きを保つため |
 | 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
 | 書式を指定した解析 | 書式を、数字を読むトークンと、読み飛ばす文字数の並びにしてから、入力に左から当てる。厳密なときは、書式の出力と入力を比べる |
 | ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から 1 度だけ作る（[BHV-5](decisions/behavior.md#bhv-5-月名曜日午前午後は-intl-から作る)）。名前を出すトークンを初めて使ったときに作る |
