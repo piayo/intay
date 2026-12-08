@@ -10,7 +10,7 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
   - Phase 8 で足したのは、バンドルサイズと性能の比較（`pnpm size`・`pnpm bench`）と、移行の skill の補足
 - 次の一手: Phase 9（リリース準備）の方針を提案し、合意を得てから始める
   - そのときに決めること: `package.json` の `engines`（Node.js 26 以上）を残すか。古い Node.js でビルドだけをする利用者は、設定によってはインストールできない
-- 性能の改善（2026-12-08）: 調査と実験のうえ、勧める順の段 1・2 を `src/` に入れた（BHV-12）。結果・試した案・残りの段 3 は [docs/performance.md](docs/performance.md) にある。段 3（暦の計算を整数で行う）は、合意してから決める
+- 性能の改善（2026-12-08）: 調査と実験のうえ、段 1〜4 を `src/` に入れた（BHV-12・BHV-13）。測った 3 つの環境で、Day.js の 3 倍を超える操作はなくなった。🟡 が 1 件残る（`Z` で終わる文字列からの生成。Node.js と Chromium で 1.4〜1.5 倍）。結果・試した案・次の候補は [docs/performance.md](docs/performance.md) にある
 - 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの
 
 ## どこに何があるか

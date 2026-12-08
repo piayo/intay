@@ -1,8 +1,10 @@
 /**
- * 入力を、ローカルのタイムゾーンの `ZonedDateTime` にする（BHV-2・BHV-3）。
+ * 入力を、エポックミリ秒か、ローカルのタイムゾーンの `ZonedDateTime` にする（BHV-2・BHV-3・BHV-12）。
  * 精度はミリ秒に揃える。解釈できない入力は `null`（不正な日時）。
  * 書式を指定した解析は parse.ts にある。
  */
+
+import { epochFromFields, localFromFields, remember } from "./civil.js";
 
 const DIGITS = String.raw`(\d{1,2})?`;
 /**
@@ -12,6 +14,96 @@ const DIGITS = String.raw`(\d{1,2})?`;
 const LOCAL_TEXT = new RegExp(
   String.raw`^(\d{4})[-/]?${DIGITS}[-/]?${DIGITS}[Tt\s]*${DIGITS}:?${DIGITS}:?${DIGITS}[.:]?(\d+)?$`,
 );
+
+const HYPHEN = 45;
+const COLON = 58;
+
+/** `index` から 2 桁の数字を読む。数字でなければ `NaN`。 */
+function twoDigits(text: string, index: number): number {
+  const high = text.charCodeAt(index) - 48;
+  const low = text.charCodeAt(index + 1) - 48;
+  return high >= 0 && high <= 9 && low >= 0 && low <= 9 ? high * 10 + low : Number.NaN;
+}
+
+/**
+ * よくある形を、正規表現も Temporal も使わずに読む。
+ *
+ * - オフセットなし: `YYYY-MM-DD` と、それに `THH:mm`・`:ss`・`.SSS` を順に続けた形（`T` は空白でもよい）。
+ *   欄を返す。`LOCAL_TEXT` で読むのと同じ欄になる
+ * - オフセット付き: 秒まで、またはミリ秒まであるオフセットなしの形の後ろに、`Z` か `±HH:mm` が付いた形。
+ *   エポックミリ秒を返す。`Temporal.Instant.from()` で読むのと同じ時点になる
+ *
+ * ほかの形と、範囲外の欄があるオフセット付きの文字列は `undefined` を返し、今までの手順に回す。
+ */
+function readCommon(text: string): Fields | number | undefined {
+  // 後ろに付いたオフセットの長さ。全体の長さから決まる
+  const suffix =
+    text.length === 20 || text.length === 24 ? 1 : text.length === 25 || text.length === 29 ? 6 : 0;
+  // 日付と時刻の長さ
+  const length = text.length - suffix;
+  if (length !== 10 && length !== 16 && length !== 19 && length !== 23) return undefined;
+  if (text.charCodeAt(4) !== HYPHEN || text.charCodeAt(7) !== HYPHEN) return undefined;
+  let hour = 0;
+  let minute = 0;
+  let second = 0;
+  let millisecond = 0;
+  if (length > 10) {
+    const separator = text.charCodeAt(10);
+    // T か空白
+    if ((separator !== 84 && separator !== 32) || text.charCodeAt(13) !== COLON) return undefined;
+    hour = twoDigits(text, 11);
+    minute = twoDigits(text, 14);
+    if (length > 16) {
+      if (text.charCodeAt(16) !== COLON) return undefined;
+      second = twoDigits(text, 17);
+      if (length > 19) {
+        // 小数点
+        if (text.charCodeAt(19) !== 46) return undefined;
+        millisecond = twoDigits(text, 20) * 10 + (twoDigits(text, 21) % 10);
+      }
+    }
+  }
+  const year = twoDigits(text, 0) * 100 + twoDigits(text, 2);
+  const month = twoDigits(text, 5);
+  const day = twoDigits(text, 8);
+  // どこかが数字でなければ、NaN になる
+  if (Number.isNaN(year + month + day + hour + minute + second + millisecond)) return undefined;
+  const fields = { year, month, day, hour, minute, second, millisecond };
+  if (suffix === 0) return fields;
+
+  let offset = 0;
+  if (suffix === 1) {
+    // Z
+    if (text.charCodeAt(length) !== 90) return undefined;
+  } else {
+    const sign = text.charCodeAt(length);
+    const hours = twoDigits(text, length + 1);
+    const minutes = twoDigits(text, length + 4);
+    if (
+      (sign !== 43 && sign !== HYPHEN) ||
+      text.charCodeAt(length + 3) !== COLON ||
+      !(hours <= 23 && minutes <= 59)
+    ) {
+      return undefined;
+    }
+    offset = (hours * 60 + minutes) * 60_000;
+    if (sign === HYPHEN) offset = -offset;
+  }
+  // UTC の欄として数えてから、オフセットを引く
+  const utc = localFromFields(fields);
+  return utc === undefined ? undefined : utc - offset;
+}
+
+/**
+ * `LOCAL_TEXT` に当たりえない文字列なら true。`Z` で終わるか、`+` があるか、9 文字目より後ろに `-` がある。
+ *
+ * オフセット付きの文字列を、先に外すために使う。`LOCAL_TEXT` は、当たらないと分かるまでの後戻りが多く、遅い。
+ * `LOCAL_TEXT` の `-` は、年のあとと月のあとにしか現れないので、8 文字目までにある。
+ */
+function cannotBeLocal(text: string): boolean {
+  const last = text.charCodeAt(text.length - 1);
+  return last === 90 || last === 122 || text.includes("+") || text.lastIndexOf("-") > 7;
+}
 
 /** エポックミリ秒から作る。範囲外なら `RangeError`。 */
 export function fromEpochMilliseconds(ms: number, timeZone: string): Temporal.ZonedDateTime {
@@ -77,27 +169,6 @@ export function fromFields(fields: Fields, timeZone: string): Temporal.ZonedDate
     .toZonedDateTime(timeZone);
 }
 
-function parseText(text: string, timeZone: string): Temporal.ZonedDateTime {
-  const local = LOCAL_TEXT.exec(text);
-  if (local === null) {
-    // オフセット付きの文字列は、その時点として読む。オフセットがなければ RangeError になる
-    return fromEpochMilliseconds(Temporal.Instant.from(text).epochMilliseconds, timeZone);
-  }
-  const [, year, month = "1", day = "1", hour = "0", minute = "0", second = "0", fraction] = local;
-  return fromFields(
-    {
-      year: Number(year),
-      month: Number(month),
-      day: Number(day),
-      hour: Number(hour),
-      minute: Number(minute),
-      second: Number(second),
-      millisecond: toMilliseconds(fraction),
-    },
-    timeZone,
-  );
-}
-
 /** 表せるエポックミリ秒の上限。下限は、この符号を変えた値。`Date` と Temporal で同じ。 */
 const MAX_EPOCH_MILLISECONDS = 8.64e15;
 
@@ -118,14 +189,60 @@ export function epochOf(input: unknown): number | undefined {
   return undefined;
 }
 
-/** インスタンス以外の入力を解釈する。 */
+/**
+ * 文字列を読む。整数の計算で済めばエポックミリ秒を、済まなければ日時のオブジェクトを返す（BHV-13）。
+ * 読めなければ `RangeError`。
+ *
+ * オフセットのない文字列は、タイムゾーン `zone` の時計の時刻として読む。
+ */
+function readText(text: string, zone: string | undefined): Temporal.ZonedDateTime | number {
+  const common = readCommon(text);
+  if (typeof common === "number") return validMs(common);
+  let fields = common;
+  if (fields === undefined) {
+    const local = cannotBeLocal(text) ? null : LOCAL_TEXT.exec(text);
+    if (local === null) {
+      // オフセット付きの文字列は、その時点として読む。オフセットがなければ RangeError になる
+      return validMs(Temporal.Instant.from(text).epochMilliseconds);
+    }
+    const [, year, month = "1", day = "1", hour = "0", minute = "0", second = "0", fraction] =
+      local;
+    fields = {
+      year: Number(year),
+      month: Number(month),
+      day: Number(day),
+      hour: Number(hour),
+      minute: Number(minute),
+      second: Number(second),
+      millisecond: toMilliseconds(fraction),
+    };
+  }
+  const timeZone = zone ?? Temporal.Now.timeZoneId();
+  const ms = epochFromFields(fields, timeZone);
+  if (ms !== undefined) return ms;
+  const zdt = fromFields(fields, timeZone);
+  remember(zdt.epochMilliseconds, timeZone);
+  return zdt;
+}
+
+/**
+ * インスタンス以外の入力を解釈する。
+ *
+ * エポックミリ秒だけで決まれば数値（不正な日時は `NaN`）を、決まらなければ日時のオブジェクトを返す。
+ * 解釈できない入力は `null`。
+ *
+ * `zone` は、オフセットのない文字列を読むタイムゾーン。省くと、今のタイムゾーン。
+ */
+export function toValue(input: unknown, zone?: string): Temporal.ZonedDateTime | number | null {
+  const ms = epochOf(input);
+  if (ms !== undefined) return ms;
+  if (typeof input !== "string") return null;
+  return orInvalid(() => readText(input, zone));
+}
+
+/** インスタンス以外の入力を、日時のオブジェクトにする。 */
 export function toZoned(input: unknown): Temporal.ZonedDateTime | null {
-  const timeZone = Temporal.Now.timeZoneId();
-  return orInvalid(() => {
-    if (input === undefined) return fromEpochMilliseconds(Date.now(), timeZone);
-    if (typeof input === "string") return parseText(input, timeZone);
-    if (typeof input === "number") return fromEpochMilliseconds(Math.trunc(input), timeZone);
-    if (input instanceof Date) return fromEpochMilliseconds(input.getTime(), timeZone);
-    return null;
-  });
+  const value = toValue(input);
+  if (typeof value !== "number") return value;
+  return Number.isNaN(value) ? null : fromEpochMilliseconds(value, Temporal.Now.timeZoneId());
 }

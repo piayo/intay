@@ -7,8 +7,10 @@
 - インスタンスは、ローカルのタイムゾーンの `Temporal.ZonedDateTime` 1 つと、ロケールを表す。不正な日時は `null`（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
 - 実際に必ず持つのは、エポックミリ秒とロケールだけ。Temporal のオブジェクトは、要るときに作って控える（[BHV-12](decisions/behavior.md#bhv-12-temporal-のオブジェクトは要るときに作り作ったものは控える)）
   - `ZonedDateTime`: 初めて要るときに作る。エポックミリ秒だけで決まる操作では、作らない
-  - `PlainDateTime`: 欄を初めて読むときに、`ZonedDateTime` から作る。欄は、ここから読む
+  - `PlainDateTime`: 欄を初めて読むときに、`ZonedDateTime` から作る。整数で計算できないときの欄は、ここから読む
+  - 整数で計算した時計の日時: 欄を初めて読むときに、エポックミリ秒から計算して控える。Temporal のオブジェクトは作らない（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）
   - 日付の整数（年・月・日を 1 つに詰めたもの）: 日・月・年を単位にした比較で、初めて使うときに作る
+  - タイムゾーンの名前: インスタンスごとに 1 つに決めて持つ。上の控えは、どれもこのタイムゾーンで作る。文字列からの生成では生成のときに、数値・`Date`・今の日時からの生成では初めて要るときに決まる。インスタンスから作るインスタンスは、決まっていれば引き継ぐ
 - 状態は、通常のプロパティに数値と文字列で持つ（インスタンスは `$ms`・`$L`、期間は `$ms`・`$d`・`$L`）。`ZonedDateTime` は、その控えとして private なフィールドに持つ。Proxy に包まれたものや写しには控えがないので、`$ms` から作り直す（[API-3](decisions/api.md#api-3-インスタンスと期間はproxy-に包んでも使える)）
 - クラスに private なメソッドは置かない。`this` を受け取るモジュール内の関数にする（Proxy 越しに呼べるようにするため）
 - 精度はミリ秒。生成のときにミリ秒より下を切り捨てる
@@ -21,10 +23,10 @@
 | なし / `undefined` | `Date.now()` をエポックミリ秒として持つ |
 | `null` / 解析できない値 | 不正 |
 | `Date` / 数値 | エポックミリ秒として持つ。数値の小数は切り捨てる。表せない値は不正 |
-| オフセット付きの文字列 | `Instant` として読み、ローカルの `ZonedDateTime` にする |
-| オフセットなしの文字列 | 欄から `PlainDateTime` を作り、ローカルの `ZonedDateTime` にする。範囲外の値があるときは、1 月 1 日 0 時の `PlainDateTime` に各欄を足す（[BHV-3](decisions/behavior.md#bhv-3-文字列は決まった形だけを読む)） |
+| オフセット付きの文字列 | その時点のエポックミリ秒として持つ。よくある形（`…:ss` か `…:ss.SSS` に、`Z` か `±HH:mm`）は整数の計算で読み（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）、ほかは `Instant` として読む |
+| オフセットなしの文字列 | 欄から、整数の計算でエポックミリ秒にする（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）。できないときは、欄から `PlainDateTime` を作り、ローカルの `ZonedDateTime` にする。範囲外の値があるときは、1 月 1 日 0 時の `PlainDateTime` に各欄を足す（[BHV-3](decisions/behavior.md#bhv-3-文字列は決まった形だけを読む)） |
 | インスタンス | 同じ日時とロケール |
-| 文字列と書式 | 書式に従って欄を読み、ない欄を今日の日付から補ってから、ローカルの `ZonedDateTime` にする（[BHV-6](decisions/behavior.md#bhv-6-書式を指定した解析の規則)） |
+| 文字列と書式 | 書式に従って欄を読み、ない欄を今日の日付から補ってから、オフセットなしの文字列と同じ手順で時点にする（[BHV-6](decisions/behavior.md#bhv-6-書式を指定した解析の規則)） |
 
 Temporal は、範囲外の値と読めない文字列で `RangeError` を投げる。これを捕まえて不正な日時にする。`TypeError` は捕まえない。
 
@@ -39,6 +41,7 @@ src/
 ├── types.ts       # 公開する型（済）
 ├── units.ts       # 単位名の正規化（済）
 ├── format.ts      # 書式テンプレートの出力（済）
+├── civil.ts       # 暦の計算を整数で行う近道: オフセットが変わらない区間の控えと、その中の計算（済）
 ├── parse.ts       # 書式を指定した解析（済）
 ├── relative.ts    # 相対時間の言い表し: 差を数える関数を受け取り、文字列にする（済）
 ├── duration.ts    # 期間: 生成・as*・部分・humanize・format・toLocaleString・add など（済）
@@ -48,25 +51,29 @@ src/
     └── en.ts      # en だけの規則と、相対時間の文字列表
 ```
 
-- 依存の向き: `index → create → (instance, parse) → duration → (input, format, relative) → (units, locale)`
+- 依存の向き: `index → create → (instance, parse) → duration → (input, format, relative) → (civil, units, locale)`
 - `duration` は、日時（`instance`・`input`）に依存しない。`humanize` は `relative` に、固定の長さで数える関数を渡す
 - `instance` は、期間を足すために `duration` に依存する。期間の部分は、`duration.ts` が出す関数（`addendsOf`）を通して読む。公開の API には出さない
 - `duration` の `toLocaleString` は、`Intl.DurationFormat` をロケールとオプションの組ごとに持つ。上限は 50 個で、超えたら空にする（[BHV-11](decisions/behavior.md#bhv-11-期間の-tolocalestring)）
+- `civil` は、ほかのモジュールに依存しない。今のタイムゾーンは読まず、呼び出し側からタイムゾーンの名前を受け取る。Temporal と同じ結果になると言えないときは `undefined` を返し、呼び出し側が Temporal の手順に回す（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）
+  - 区間の控えは、タイムゾーンごとに 512 個、タイムゾーンは 8 個まで。超えたら空にする
+- `input` は、よくある形の文字列を、正規表現を使わずに文字コードで読む。ほかの形は、正規表現か Temporal で読む
+- `parse` は、書式を分けた結果を 100 個まで控える。超えたら空にする
 - 循環を作らない
 
 ## 3. 実装方針
 
 | 対象 | 方針 |
 |---|---|
-| 算術 | 日以上は `ZonedDateTime.add()` で暦どおりに足す。夏時間の日も 1 日は 1 日。時以下は経過時間で足す（エポックミリ秒に足すだけで、`ZonedDateTime` は作らない） |
-| 設定 | `PlainDateTime` の上で差を足してから、`ZonedDateTime` に戻す。同じ日の中の変更は `with()` で戻し、今のオフセットを保つ |
-| 境界 | 日以上の `startOf` は、`PlainDate` を丸めてから `toZonedDateTime()` でその日の最初の時点にする。`endOf` は次の境界から 1 ミリ秒引く。時以下は `with()` で下の欄を 0 または最大にする |
+| 算術 | 日以上は、暦どおりに足す。夏時間の日も 1 日は 1 日。整数の計算で足し（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）、できないときは `ZonedDateTime.add()` で足す。時以下は経過時間で足す（エポックミリ秒に足すだけで、`ZonedDateTime` は作らない） |
+| 設定 | 今の値との差を、時計の日時に足す。整数の計算で足し（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）、できないときは、`PlainDateTime` の上で差を足してから `ZonedDateTime` に戻す。同じ日の中の変更は `with()` で戻し、今のオフセットを保つ |
+| 境界 | 整数の計算で求める（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）。できないときは、Temporal で求める: 日以上の `startOf` は、`PlainDate` を丸めてから `toZonedDateTime()` でその日の最初の時点にする。`endOf` は次の境界から 1 ミリ秒引く。時以下は `with()` で下の欄を 0 または最大にする |
 | 比較 | 両方を `startOf(unit)` してから時点を比べるのと、同じ結果にする（[BHV-7](decisions/behavior.md#bhv-7-比較の規則)）。単位がなければ、エポックミリ秒どうしを比べる。日・月・年は、日付の整数どうしを比べる（[BHV-12](decisions/behavior.md#bhv-12-temporal-のオブジェクトは要るときに作り作ったものは控える)）。週・時・分・秒は、両方を `startOf` する。比べた結果は負・0・正の数で持ち、不正な日時は `NaN` にする。`NaN` との比較はどれも偽になるので、不正な日時の分岐が要らない |
 | 差分 | 時以下はエポックミリ秒の差（`ZonedDateTime` は作らない）、日と週はそれにオフセットの差を足したものを、単位の長さで割る。月と年は、`ZonedDateTime.add()` で月を足した日時を基準にして数える（[BHV-8](decisions/behavior.md#bhv-8-差分の数え方)）。Temporal の `until()` は使わない |
 | 相対時間 | `relative.ts` は日時を知らない。差を単位ごとに数える関数を `instance.ts` から受け取り、[BHV-9](decisions/behavior.md#bhv-9-相対時間の判定) の表で言い表す。`instance → relative` の向きを保つため |
-| 取得 | 欄は、控えた `PlainDateTime` から読む。`ZonedDateTime` から読むより速い |
-| 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。欄は、控えた `PlainDateTime` から読む。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
-| 書式を指定した解析 | 書式を、数字を読むトークンと、読み飛ばす文字数の並びにしてから、入力に左から当てる。厳密なときは、書式の出力と入力を比べる |
+| 取得 | 欄は、整数で計算した時計の日時から読む（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）。できないときは、控えた `PlainDateTime` から読む。`ZonedDateTime` から読むより速い |
+| 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。欄は、取得と同じところから読む。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
+| 書式を指定した解析 | 書式を、数字を読むトークンと、読み飛ばす文字数の並びにしてから、入力に左から当てる。並びは、書式ごとに控える。厳密なときは、書式の出力と入力を比べる |
 | ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から 1 度だけ作る（[BHV-5](decisions/behavior.md#bhv-5-月名曜日午前午後は-intl-から作る)）。名前を出すトークンを初めて使ったときに作る |
 | 変換 | `toISOString()` は、エポックミリ秒から `Date` で作る。Temporal の `Instant` をミリ秒まで出した形と同じになる |
 | 不正な日時 | Temporal の例外は生成の段階で捕まえて、`null` にする。エポックミリ秒は `NaN` にする。以降の操作は、それを伝える |
@@ -100,5 +107,5 @@ src/
 | Day.js との突き合わせ | `example/cases.ts` | `pnpm dev` で結果を並べて見る。同じ事例を `test/node/reference.test.ts` でも回す。実装が済んだ分類は全件の一致を、ほかの分類は「不一致」がないことを確かめる |
 
 - タイムゾーンは Vitest の `env.TZ` で固定する。Temporal と Intl の両方に効くことを、`timezone.test.ts` で確かめている
-- 必ず確かめるケース: 月末、うるう年、年末年始、0 時付近、夏時間、不正な日時、各書式トークン、ロケール、比較の単位、期間、Proxy に包んだインスタンスと期間
+- 必ず確かめるケース: 月末、うるう年、年末年始、0 時付近、夏時間、オフセットの切り替えの前後、実行中のタイムゾーンの変更、表せる範囲の端、不正な日時、各書式トークン、ロケール、比較の単位、期間、Proxy に包んだインスタンスと期間
 - Day.js と結果が違うときは、無条件に合わせない。理由を確かめて仕様を決める。決まったら [api.md](api.md) に、決まるまでは [compatibility.md](compatibility.md) の「未決の挙動」に書く

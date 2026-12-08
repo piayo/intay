@@ -1,6 +1,17 @@
+import {
+  addDays,
+  addMonths,
+  civilAt,
+  endOfUnit,
+  offsetMinutesOf as civilOffsetMinutesOf,
+  shift,
+  startOfUnit,
+  type Civil,
+  type Clock,
+} from "./civil.js";
 import { addendsOf, Duration } from "./duration.js";
-import { DEFAULT_TEMPLATE, format, INVALID_DATE } from "./format.js";
-import { epochOf, fromEpochMilliseconds, orInvalid, toZoned, validMs } from "./input.js";
+import { DEFAULT_TEMPLATE, format, INVALID_DATE, offsetMinutesOf } from "./format.js";
+import { fromEpochMilliseconds, orInvalid, toValue, toZoned, validMs } from "./input.js";
 import { assertLocale } from "./locale/index.js";
 import { relativeTime } from "./relative.js";
 import type { LocaleName, OpUnitType, UnitType } from "./types.js";
@@ -15,7 +26,7 @@ function fieldOf(unit: UnitType): Field {
   return field;
 }
 
-function getField(zdt: Temporal.PlainDateTime, field: Field): number {
+function getField(zdt: Clock, field: Field): number {
   switch (field) {
     case "month":
       return zdt.month - 1;
@@ -77,6 +88,26 @@ function setField(
       return resolve(zdt, plain.add({ seconds: integer - plain.second }));
     case "millisecond":
       return resolve(zdt, plain.add({ milliseconds: integer - plain.millisecond }));
+  }
+}
+
+/**
+ * 欄を `value` にする。整数の計算で済まなければ `undefined`（BHV-13）。規則は `setField()` と同じ。
+ */
+function setCivil(civil: Civil, field: Field, value: number): number | undefined {
+  const integer = Math.trunc(value);
+  switch (field) {
+    case "year":
+      return addMonths(civil, (integer - civil.year) * 12);
+    case "month":
+      return addMonths(civil, integer - (civil.month - 1));
+    case "date":
+      return addDays(civil, integer - civil.day);
+    case "day":
+      // 曜日は、日に直してから切り捨てる
+      return addDays(civil, Math.trunc(civil.day + value - (civil.dayOfWeek % 7)) - civil.day);
+    default:
+      return shift(civil, (integer - civil[field]) * MILLISECONDS[field]);
   }
 }
 
@@ -262,6 +293,13 @@ function restore(ms: unknown): Temporal.ZonedDateTime | null {
 }
 
 /**
+ * インスタンスのタイムゾーンが決まっていれば、その名前。決まっていなければ `undefined`（BHV-12）。
+ *
+ * Proxy や写しは、タイムゾーンを持たない。いつも `undefined`。
+ */
+let fixedZoneOf: (instance: Intay) => string | undefined;
+
+/**
  * インスタンスの日時を読む（API-3）。
  *
  * 本物のインスタンスは、持っている控えを返す。Proxy や写しには控えがないので、`$ms` から作り直す。
@@ -274,6 +312,16 @@ let zonedOf: (instance: Intay) => Temporal.ZonedDateTime | null;
  * `ZonedDateTime` の欄を読むより、`PlainDateTime` の欄を読むほうが速い。
  */
 let plainOf: (instance: Intay) => Temporal.PlainDateTime | null;
+
+/**
+ * 整数で計算した、インスタンスの時計の日時（BHV-13）。初めて読むときに作って、控える。
+ *
+ * 整数で計算できないとき、不正な日時、Proxy や写しは `null`。そのときは Temporal の手順に回す。
+ */
+let civilOf: (instance: Intay) => Civil | null;
+
+/** 欄を読む先。整数で計算できればそれを、できなければ Temporal の `PlainDateTime` を返す。 */
+const clockOf = (instance: Intay): Clock | null => civilOf(instance) ?? plainOf(instance);
 
 /**
  * 日付を 1 つの整数に詰めたもの。下位から、日 5 ビット、月 4 ビット、1970 年からの年。
@@ -296,8 +344,11 @@ let keyOf: (instance: Intay) => number | undefined;
 /** 比べる相手の日付の整数。 */
 function keyOfInput(input: IntayInput): number | undefined {
   if (input instanceof Intay) return keyOf(input);
-  const zdt = toZoned(input);
-  return zdt === null ? undefined : dateKey(zdt);
+  const value = toValue(input);
+  if (typeof value !== "number") return value === null ? undefined : dateKey(value);
+  if (Number.isNaN(value)) return undefined;
+  const zone = Temporal.Now.timeZoneId();
+  return dateKey(civilAt(value, zone) ?? fromEpochMilliseconds(value, zone));
 }
 
 /** インスタンスのエポックミリ秒。日時のオブジェクトを作らない（BHV-12）。不正な日時は `NaN`。 */
@@ -309,7 +360,8 @@ let copyOf: (instance: Intay, locale: LocaleName) => Intay;
 /** 比べる相手のエポックミリ秒。不正な日時は `NaN`。 */
 function msOfInput(input: IntayInput): number {
   if (input instanceof Intay) return msOf(input);
-  return epochOf(input) ?? toZoned(input)?.epochMilliseconds ?? Number.NaN;
+  const value = toValue(input);
+  return typeof value === "number" ? value : (value?.epochMilliseconds ?? Number.NaN);
 }
 
 /** 時以下の単位か。 */
@@ -320,6 +372,10 @@ const isClockUnit = (unit: NormalizedUnit): unit is keyof typeof MILLISECONDS =>
 function zonedOfInput(input: IntayInput): Temporal.ZonedDateTime | null {
   return input instanceof Intay ? zonedOf(input) : toZoned(input);
 }
+
+/** 整数で計算した結果から、新しいインスタンスを作る。タイムゾーンは、元のインスタンスから引き継ぐ。 */
+const derive = (self: Intay, civil: Civil, ms: number): Intay =>
+  new Intay(ms, localeOf(self), civil.span.zone);
 
 /** 日時を変えた新しいインスタンスを作る。不正な日時はそのまま。表せない日時になったら不正な日時にする。 */
 function map(
@@ -335,13 +391,20 @@ function map(
 }
 
 function getOf(self: Intay, field: Field): number {
-  const plain = plainOf(self);
-  return plain === null ? Number.NaN : getField(plain, field);
+  const clock = clockOf(self);
+  return clock === null ? Number.NaN : getField(clock, field);
 }
 
 function setOf(self: Intay, field: Field, value: number): Intay {
   // NaN と Infinity は不正な日時にする
   const number = Number(value);
+  if (Number.isFinite(number)) {
+    const civil = civilOf(self);
+    if (civil !== null) {
+      const ms = setCivil(civil, field, number);
+      if (ms !== undefined) return derive(self, civil, ms);
+    }
+  }
   return map(self, (zdt) => (Number.isFinite(number) ? setField(zdt, field, number) : null));
 }
 
@@ -401,8 +464,19 @@ export class Intay {
    */
   #zdt: Temporal.ZonedDateTime | null | undefined;
 
+  /**
+   * この日時を読むタイムゾーン。`undefined` は、まだ決まっていないことを表す（BHV-12）。
+   *
+   * 文字列からの生成では、生成のときに決まる。ほかは、初めて要るときに、そのときのタイムゾーンに決まる。
+   * 1 度決まったら変わらない。`#zdt`・`#plain`・`#civil`・`#key` は、どれもこのタイムゾーンで作る。
+   */
+  #zone: string | undefined;
+
   /** `#zdt` の時計の日時。欄を初めて読むときに作る。 */
   #plain: Temporal.PlainDateTime | undefined;
+
+  /** 整数で計算した時計の日時。初めて読むときに作る。計算できなければ `null`。 */
+  #civil: Civil | null | undefined;
 
   /** 日付の整数。初めて読むときに作る。 */
   #key: number | undefined;
@@ -414,11 +488,13 @@ export class Intay {
    * @internal 直接 new しない。`createIntay()` が返す関数を使う。
    *
    * 数値（表せるエポックミリ秒か `NaN`）を渡すと、日時のオブジェクトは要るときまで作らない。
+   * `zone` は、数値を読むタイムゾーン。省くと、初めて要るときに決める。
    */
-  constructor(value: Temporal.ZonedDateTime | number | null, locale: LocaleName) {
+  constructor(value: Temporal.ZonedDateTime | number | null, locale: LocaleName, zone?: string) {
     if (typeof value === "number") {
       this.#ms = value;
       this.#zdt = Number.isNaN(value) ? null : undefined;
+      this.#zone = zone;
     } else {
       this.#ms = value === null ? Number.NaN : value.epochMilliseconds;
       this.#zdt = value;
@@ -429,11 +505,16 @@ export class Intay {
   }
 
   static {
+    fixedZoneOf = (instance) =>
+      #zdt in instance ? (instance.#zone ??= instance.#zdt?.timeZoneId) : undefined;
+    /** インスタンスのタイムゾーン。決まっていなければ、今のタイムゾーンに決める。 */
+    const zoneOf = (instance: Intay): string =>
+      fixedZoneOf(instance) ?? (instance.#zone = Temporal.Now.timeZoneId());
     zonedOf = (instance) => {
       if (!(#zdt in instance)) return restore(stateOf(instance).$ms);
       const zdt = instance.#zdt;
       if (zdt !== undefined) return zdt;
-      return (instance.#zdt = fromEpochMilliseconds(instance.#ms, Temporal.Now.timeZoneId()));
+      return (instance.#zdt = fromEpochMilliseconds(instance.#ms, zoneOf(instance)));
     };
     msOf = (instance) =>
       #zdt in instance
@@ -441,7 +522,7 @@ export class Intay {
         : (restore(stateOf(instance).$ms)?.epochMilliseconds ?? Number.NaN);
     copyOf = (instance, locale) =>
       #zdt in instance && instance.#zdt === undefined
-        ? new Intay(instance.#ms, locale)
+        ? new Intay(instance.#ms, locale, instance.#zone)
         : new Intay(zonedOf(instance), locale);
     plainOf = (instance) => {
       if (!(#zdt in instance)) return restore(stateOf(instance).$ms)?.toPlainDateTime() ?? null;
@@ -450,11 +531,17 @@ export class Intay {
       if (zdt === null) return null;
       return (instance.#plain = zdt.toPlainDateTime());
     };
+    civilOf = (instance) => {
+      if (!(#zdt in instance)) return null;
+      if (instance.#civil !== undefined) return instance.#civil;
+      const ms = instance.#ms;
+      return (instance.#civil = Number.isNaN(ms) ? null : (civilAt(ms, zoneOf(instance)) ?? null));
+    };
     keyOf = (instance) => {
-      const plain = plainOf(instance);
-      if (plain === null) return undefined;
-      if (!(#zdt in instance)) return dateKey(plain);
-      return (instance.#key ??= dateKey(plain));
+      const clock = clockOf(instance);
+      if (clock === null) return undefined;
+      if (!(#zdt in instance)) return dateKey(clock);
+      return (instance.#key ??= dateKey(clock));
     };
   }
 
@@ -575,7 +662,21 @@ export class Intay {
       // 時以下は、エポックミリ秒に足すだけ
       const ms = msOf(this);
       if (Number.isNaN(ms)) return this;
-      return new Intay(validMs(Math.trunc(ms + amount * MILLISECONDS[normalized])), localeOf(this));
+      // タイムゾーンが決まっていれば、引き継ぐ
+      return new Intay(
+        validMs(Math.trunc(ms + amount * MILLISECONDS[normalized])),
+        localeOf(this),
+        fixedZoneOf(this),
+      );
+    }
+    const civil = Number.isFinite(amount) ? civilOf(this) : null;
+    if (civil !== null) {
+      // 日以上も、整数の計算で済めば、日時のオブジェクトを作らない（BHV-13）。丸め方は add() と同じ
+      const ms =
+        normalized === "year" || normalized === "month"
+          ? addMonths(civil, Math.trunc(amount) * (normalized === "year" ? 12 : 1))
+          : addDays(civil, Math.round(normalized === "week" ? amount * 7 : amount));
+      if (ms !== undefined) return derive(this, civil, ms);
     }
     return map(this, (zdt) => (Number.isFinite(amount) ? add(zdt, amount, normalized) : null));
   }
@@ -589,12 +690,26 @@ export class Intay {
   /** 単位の最初の時点を返す。`startOf("day")` はその日の 0 時。 */
   startOf(unit: OpUnitType): Intay {
     const normalized = normalizeUnit(unit);
+    if (normalized !== "millisecond") {
+      const civil = civilOf(this);
+      if (civil !== null) {
+        const ms = startOfUnit(civil, normalized);
+        if (ms !== undefined) return derive(this, civil, ms);
+      }
+    }
     return map(this, (zdt) => startOf(zdt, normalized));
   }
 
   /** 単位の最後の時点を返す。`endOf("day")` はその日の 23:59:59.999。 */
   endOf(unit: OpUnitType): Intay {
     const normalized = normalizeUnit(unit);
+    if (normalized !== "millisecond") {
+      const civil = civilOf(this);
+      if (civil !== null) {
+        const ms = endOfUnit(civil, normalized);
+        if (ms !== undefined) return derive(this, civil, ms);
+      }
+    }
     return map(this, (zdt) => endOf(zdt, normalized));
   }
 
@@ -675,11 +790,16 @@ export class Intay {
    * 不正な日時なら `Invalid Date`。
    */
   format(template?: string): string {
+    // 空文字列も、省いたときと同じ書式にする
+    const civil = civilOf(this);
+    if (civil !== null) {
+      const minutes = civilOffsetMinutesOf(civil);
+      return format(civil, minutes, template || DEFAULT_TEMPLATE, localeOf(this));
+    }
     const zdt = zonedOf(this);
     const plain = plainOf(this);
     if (zdt === null || plain === null) return INVALID_DATE;
-    // 空文字列も、省いたときと同じ書式にする
-    return format(zdt, template || DEFAULT_TEMPLATE, localeOf(this), plain);
+    return format(plain, offsetMinutesOf(zdt), template || DEFAULT_TEMPLATE, localeOf(this));
   }
 
   /**

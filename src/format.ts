@@ -4,6 +4,7 @@
  * 長いトークンから先に当てる（`YYY` は `YY` と `Y`）。`[...]` の中はそのまま出す。
  * トークンでない文字も、そのまま出す。
  */
+import type { Clock } from "./civil.js";
 import { namesOf } from "./locale/index.js";
 import type { LocaleName } from "./types.js";
 
@@ -18,25 +19,28 @@ export const DEFAULT_TEMPLATE = "YYYY-MM-DDTHH:mm:ssZ";
 
 const pad = (value: number, length = 2): string => String(value).padStart(length, "0");
 
-/** オフセットを `+09:00` の形にする。分より下は四捨五入する（標準時ができる前の日時にだけ現れる）。 */
-function offset(zdt: Temporal.ZonedDateTime, separator: string): string {
-  const minutes = Math.round(zdt.offsetNanoseconds / 60e9);
+/** オフセット（分）を `+09:00` の形にする。 */
+function offset(minutes: number, separator: string): string {
   const abs = Math.abs(minutes);
   return `${minutes < 0 ? "-" : "+"}${pad(Math.trunc(abs / 60))}${separator}${pad(abs % 60)}`;
 }
+
+/** オフセットを、分にする。分より下は四捨五入する（標準時ができる前の日時にだけ現れる）。 */
+export const offsetMinutesOf = (zdt: Temporal.ZonedDateTime): number =>
+  Math.round(zdt.offsetNanoseconds / 60e9);
 
 /** 表から名前を取る。添字は、いつも表の範囲に収まる。表は、名前を出すトークンがあるときだけ作る。 */
 const pick = (list: readonly string[], index: number): string => list[index] as string;
 
 /**
- * @param zdt 日時。オフセットは、ここから読む
- * @param plain 欄を読む先。`zdt` の時計の日時を控えていれば、それを渡す（BHV-12）
+ * @param plain 欄を読む先。Temporal の `PlainDateTime` か、整数で計算した時計の日時
+ * @param offsetMinutes オフセット（分）
  */
 export function format(
-  zdt: Temporal.ZonedDateTime,
+  plain: Clock,
+  offsetMinutes: number,
   template: string,
   locale: LocaleName,
-  plain: Temporal.PlainDateTime = zdt.toPlainDateTime(),
 ): string {
   return template.replace(TOKENS, (token: string, escaped: string | undefined) => {
     if (escaped !== undefined) return escaped;
@@ -84,14 +88,14 @@ export function format(
       case "SSS":
         return pad(plain.millisecond, 3);
       case "Z":
-        return offset(zdt, ":");
+        return offset(offsetMinutes, ":");
       case "A":
         return pick(namesOf(locale).meridiem, plain.hour < 12 ? 0 : 1);
       case "a":
         return pick(namesOf(locale).meridiem, plain.hour < 12 ? 0 : 1).toLowerCase();
       default:
         // TOKENS に合うトークンで、残るのは ZZ だけ
-        return offset(zdt, "");
+        return offset(offsetMinutes, "");
     }
   });
 }

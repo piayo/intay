@@ -22,6 +22,7 @@
 3. **内部は Temporal**
    - `Date` を中心にしない
    - I/F と Temporal の概念のずれは、生成と変換の層で吸収する
+   - タイムゾーンの規則と、正しさの基準は Temporal。速くするための近道は、Temporal と同じ結果になると言えるときだけ通す（[BHV-12](decisions/behavior.md#bhv-12-temporal-のオブジェクトは要るときに作り作ったものは控える)・[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）
 4. **書式は自前で解析する**
    - Intl に書式文字列を渡さない
    - Intl は、月名・曜日などの名前と期間の表示に使う
