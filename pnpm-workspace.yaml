@@ -1,0 +1,15 @@
+# 開発用の依存を入れるときの、安全側の設定（PLT-5）。
+# pnpm 10.26 より古い版は、知らない設定を黙って読み飛ばす。版は package.json の packageManager で決める。
+
+# 公開されてから 7 日（分で書く）たっていない版は入れない。乗っ取られた版は、多くが数日で取り下げられる
+minimumReleaseAge: 10080
+
+# 前の版より信頼の水準が下がった版（来歴の証明が付かなくなった版など）は入れない
+trustPolicy: no-downgrade
+
+# 依存の依存が、レジストリ以外（git・URL の tarball）から来ることを許さない
+blockExoticSubdeps: true
+
+# 依存のインストール時のスクリプトは動かさない。動かしたいものが出てきたら、install を失敗させて気づく。
+# 許すときは、理由を PLT-5 に書いてから allowBuilds に足す
+strictDepBuilds: true

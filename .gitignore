@@ -3,3 +3,5 @@ dist/
 coverage/
 CLAUDE.local.md
 .DS_Store
+*.tgz
+.npmrc

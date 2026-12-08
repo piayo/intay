@@ -2,8 +2,6 @@
 
 Intay の全 API。Day.js と同じ I/F で、互換の範囲では同じ入力に同じ結果を返す。Day.js との違いは [compatibility.md](compatibility.md) にまとめている。
 
-> 開発中。「**未実装**」と書いた API は、まだ使えない。
-
 - 例の出力は、タイムゾーン `Asia/Tokyo`、ロケール `ja` のとき
 - 例の `intay` は `createIntay({ locale: "ja" })` で作った関数
 
@@ -28,7 +26,7 @@ Intay の全 API。Day.js と同じ I/F で、互換の範囲では同じ入力�
 
 ## 1. 動作環境
 
-- Temporal と `Intl.DurationFormat` が必要。ブラウザと Node.js 26 以降が対象
+- Temporal と `Intl.DurationFormat` が必要。対応する版は [README](../README.md#動作環境)
 - ポリフィルは同梱していない
 - 日時は実行環境のローカルのタイムゾーンで扱う。夏時間で存在しない時刻・重複する時刻は、`Date` と同じ規則で決める
 - インスタンスは不変。どの操作も新しいインスタンスを返す

@@ -2,11 +2,18 @@
 
 Day.js と同じ I/F を持つ日時ライブラリ。日時の計算は Temporal、表示は Intl に任せる。ランタイム依存はゼロ。
 
-> 開発中。npm には未公開。[docs/api.md](docs/api.md) で「未実装」の印が付いた API は、まだ使えない。
-
 ## 動作環境
 
-Temporal と `Intl.DurationFormat` がある環境（ブラウザ、Node.js 26 以降）。ポリフィルは同梱していない。
+Temporal と `Intl.DurationFormat` がある環境で動く。ポリフィルは同梱していない。
+
+| 環境 | 対応（2026-12-03 時点） |
+|---|---|
+| Chrome | 144 以降 |
+| Firefox | 139 以降 |
+| Node.js | 26 以降 |
+| Safari | 正式版は未対応。対応する予定がある |
+
+ブラウザ向けにビルドするだけなら、ビルドに使う Node.js の版は問わない。
 
 ## インストール
 
@@ -62,6 +69,19 @@ ln -s ../../node_modules/intay/skills/migrate-from-dayjs .claude/skills/migrate-
 
 そのうえで「Day.js を Intay に移行して」と頼む。ほかの AI ツールでは、`node_modules/intay/skills/migrate-from-dayjs/SKILL.md` を読ませる。
 
+## 安全のために
+
+- ランタイム依存はない。インストールしても、ほかのパッケージは入らない
+- インストールのときに動くスクリプトはない
+- 実行中に、通信・ファイルの読み書き・コードの組み立て（`eval` など）をしない
+- 同梱の skill は、AI への指示として読まれる。Intay を更新したら、skill の差分も確かめてから使う
+
+上の 3 つは、公開する tarball を作るたびに検査している。
+
+## ライセンス
+
+MIT。変更履歴は [CHANGELOG.md](CHANGELOG.md)。
+
 ## 開発
 
-開発の手順と文書の地図は、リポジトリの `AGENTS.md` にある。
+開発とリリースの手順は、リポジトリの `CONTRIBUTING.md` と `AGENTS.md` にある。

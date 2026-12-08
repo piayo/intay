@@ -6,10 +6,11 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 
 ## 現在の状態（2026-12-08）
 
-- Phase 0（調査・要件）から Phase 7（追加機能）までは完了。Phase 8（置き換えの検証）も完了し、ユーザーの確認待ち
-  - Phase 8 で足したのは、バンドルサイズと性能の比較（`pnpm size`・`pnpm bench`）と、移行の skill の補足
-- 次の一手: Phase 9（リリース準備）の方針を提案し、合意を得てから始める
-  - そのときに決めること: `package.json` の `engines`（Node.js 26 以上）を残すか。古い Node.js でビルドだけをする利用者は、設定によってはインストールできない
+- Phase 0（調査・要件）から Phase 8（置き換えの検証）までは完了。Phase 9（リリース準備）も完了し、ユーザーの確認待ち
+  - Phase 9 で決めたこと: MIT・0.1.0・`engines` は書かない（PLT-2・PLT-4）、サプライチェーンへの備え（PLT-5）
+  - npm には未公開。リポジトリも公開していない（`package.json` に `repository` はない）
+- 次の一手: 公開するかどうかは、ユーザーが決める。手順は [CONTRIBUTING.md](CONTRIBUTING.md)
+  - 公開の前に確かめること: npm で `intay` という名前が空いているか（まだ調べていない）
 - 性能の改善（2026-12-08）: 調査と実験のうえ、段 1〜4 を `src/` に入れた（BHV-12・BHV-13）。測った 3 つの環境で、Day.js の 3 倍を超える操作はなくなった。🟡 が 1 件残る（`Z` で終わる文字列からの生成。Node.js と Chromium で 1.4〜1.5 倍）。結果・試した案・次の候補は [docs/performance.md](docs/performance.md) にある
 - 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの
 
@@ -21,6 +22,8 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 | 全 API（利用者向けのマニュアル） | [docs/api.md](docs/api.md) | する |
 | Day.js との I/F の違い・未決・範囲の外 | [docs/compatibility.md](docs/compatibility.md) | する |
 | Day.js からの移行手順（AI 向けの skill） | [skills/migrate-from-dayjs/SKILL.md](skills/migrate-from-dayjs/SKILL.md) | する |
+| 変更履歴 | [CHANGELOG.md](CHANGELOG.md) | する |
+| 依存の扱いとリリースの手順 | [CONTRIBUTING.md](CONTRIBUTING.md) | しない |
 | 目的・原則・フェーズ・作業ルール | [docs/plan.md](docs/plan.md) | しない |
 | 内部設計・モジュール構成・テスト構成 | [docs/architecture.md](docs/architecture.md) | しない |
 | 性能とサイズの記録（Day.js との比較の全件）・改善の調査 | [docs/performance.md](docs/performance.md) | しない |
@@ -32,11 +35,13 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 Node.js 26 で実行する（`nvm use`）。
 
 ```sh
+pnpm install --frozen-lockfile   # 依存は、ロックファイルどおりに入れる（PLT-5）
 pnpm test           # Node.js（Asia/Tokyo・America/New_York・America/Santiago）
 pnpm test:browser   # Chromium / Firefox / WebKit（初回は pnpm exec playwright install chromium firefox webkit）
 pnpm typecheck && pnpm lint && pnpm format:check
 pnpm check:docs     # 文書のリンク・アンカー・同梱の範囲を確かめる
 pnpm check:examples # 文書に載せた例の出力を確かめる（ビルドも行う）
+pnpm check:pack     # npm に出す tarball を作って、中身を確かめる（ビルドも行う）
 pnpm size           # バンドルサイズを測り、Day.js と比べる（ビルドも行う）
 pnpm bench          # 性能を測り、Day.js と比べる（ビルドも行う）。ブラウザでも測るときは pnpm bench node chromium firefox
 pnpm build          # dist/
@@ -69,3 +74,5 @@ pnpm dev            # 確認ページ（example/）
 - **依存**
   - ランタイム依存は足さない
   - 開発用の依存は、足す前に理由を説明して合意を得る
+  - 依存を入れる・上げるときの設定（`pnpm-workspace.yaml`）は緩めない。利用者に渡すものに、インストール時のスクリプト・外部の import を足さない（[PLT-5](docs/decisions/platform.md#plt-5-サプライチェーンへの備え)）
+  - `npm publish` は、ユーザーが行う。AI は行わない

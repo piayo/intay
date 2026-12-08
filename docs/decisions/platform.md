@@ -23,13 +23,14 @@
   - ランタイム依存はゼロ
   - `tsc` だけで `dist/` に JS と型定義を出す。バンドラーは使わない
   - source map と declaration map は出さない（2026-12-04）
-  - `engines.node` は `>=26`
+  - `engines` は書かない（2026-12-08 に変更。それまでは `node >=26`）
   - ソースの相対 import は `.js` の拡張子で書く
-  - パッケージには、`dist/` に加えて README・`docs/api.md`・`docs/compatibility.md`・`skills/` を入れる（2026-12-04 追加）
+  - パッケージには、`dist/` に加えて README・`docs/api.md`・`docs/compatibility.md`・`skills/` を入れる（2026-12-04 追加）。LICENSE と CHANGELOG も入れる（2026-12-08 追加）
 - 理由:
   - 依存のないライブラリなので、バンドラーで得るものがない
   - 利用者と AI が、インストールした版と一致する文書と移行手順を `node_modules/intay/` で読めるようにする
   - map が指す `src/` を同梱しないと、map は役に立たない。`dist/` は読みやすい JS のままなので、`src/` を同梱してまで map を出す理由がない
+  - `engines` があると、古い Node.js でブラウザ向けのビルドだけをする利用者が、パッケージマネージャーの設定によってはインストールできない。動かすのに要る環境は README に書く。開発に使う Node.js は `.nvmrc` で決まる
   - `.ts` の拡張子で書いて `rewriteRelativeImportExtensions` で書き換えると、型定義の import が `.ts` のまま残る（実測）
 
 ## PLT-3 開発ツール
@@ -52,3 +53,43 @@
   - oxfmt で Markdown を整形すると、表の桁揃えだけで差分が膨らむ
   - 確認ページの設定は `vite example` だけで足りるので、`vite.config.ts` は置かない。Vite は設定ファイルを root（`example/`）から探すため、ルートに置いても読まれない
 - 影響: 開発用の依存を足すときは、先に理由を説明して合意を得る
+
+## PLT-4 ライセンスと版
+
+- 状態: 採用（2026-12-08）
+- 決定:
+  - ライセンスは MIT
+  - 最初の版は 0.1.0。版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版で I/F を変えることがある
+  - 版ごとの変更は `CHANGELOG.md` に書く。I/F を変えたとき、同じ入力の結果を変えたときは、必ず書く
+- 理由:
+  - Day.js と同じライセンスなので、置き換える利用者にとって条件が変わらない
+  - 実際のコードを置き換えて確かめたのは 1 件だけ。I/F を変える余地を残す
+
+## PLT-5 サプライチェーンへの備え
+
+- 状態: 採用（2026-12-08）
+- 決定:
+  - **利用者に渡すもの**
+    - ランタイム依存は持たない。インストールのときに動くスクリプト（`preinstall`・`install`・`postinstall`・`prepare`）と `bin` も持たない
+    - `dist/` の JS は、相対パスの import だけにする。通信・保存・コードの組み立てに使う語（`fetch`・`eval`・`process` など）を書かない
+    - 入れるファイルは `package.json` の `files` で数える。`dist/` は `src/` と 1 対 1 に対応させる
+    - この 3 つは `pnpm check:pack` が、実際に作った tarball で確かめる。tarball を作る前に `dist/` を消す（`prepack`）
+  - **開発用の依存**（`pnpm-workspace.yaml`）
+    - 版は `package.json` にそのまま書き、ロックファイルどおりに入れる（`pnpm install --frozen-lockfile`）
+    - 公開から 7 日たっていない版は入れない（`minimumReleaseAge`）
+    - 前の版より信頼の水準が下がった版は入れない（`trustPolicy: no-downgrade`）
+    - 依存の依存を、レジストリ以外から入れない（`blockExoticSubdeps`）
+    - 依存のインストール時のスクリプトは動かさない。動かしたいものが出たら install を失敗させる（`strictDepBuilds`）。2026-12-08 の時点で、そういう依存はない
+    - pnpm の版を `packageManager` で決める。古い pnpm は、上の設定を黙って読み飛ばす
+  - **公開**
+    - 確かめた tarball そのものを公開する。公開したあと、レジストリの integrity が手元のものと同じことを確かめる。手順は `CONTRIBUTING.md`
+    - 公開は、2 要素認証を使って手で行う。トークンは作らない。`.npmrc` と tarball は git に入れない（`.gitignore`）
+- 理由:
+  - 日時のライブラリは多くのアプリに入る。乗っ取られたときの影響が大きい
+  - 開発用の依存が乗っ取られると、`dist/` に手を入れられる。入れる版を遅らせ、スクリプトを動かさず、できた tarball を検査することで、気づく機会を増やす
+  - 乗っ取られた版は、多くが数日で取り下げられる。開発用の依存を急いで上げる理由はない
+  - tarball を作り直すと、確かめたものと公開するものが別になる
+- 影響:
+  - 依存を上げるときは、公開から 7 日待つ。急ぐ修正があるときだけ、理由を書いて `minimumReleaseAgeExclude` に足す
+  - 2026-12-08 の時点で、ロックファイルにある `vite`・`playwright`・`playwright-core`・`flatted` の版は、公開から 7 日たっていない（`vite` と `playwright` は 6 日）。ロックファイルどおりの install は通る。解決し直すと、これらの版で止まるか、古い版に下がる。ほかの依存は、3 つの設定をすべて満たす
+  - リポジトリを公開して CI から出すようにするときは、trusted publishing（OIDC）に切り替え、来歴の証明（provenance）を付ける。そのときにこの節を直す

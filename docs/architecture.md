@@ -91,6 +91,8 @@ src/
 | `.oxfmtrc.json` | 整形の設定。Markdown を外す |
 | `scripts/check-docs.mjs` | 文書のリンク・アンカー・同梱の範囲を確かめる（`pnpm check:docs`） |
 | `scripts/check-examples.mjs` | README と `docs/api.md` に載せた例の出力を、ビルドした `dist/` で確かめる（`pnpm check:examples`） |
+| `scripts/check-pack.mjs` | npm に出す tarball を実際に作り、`package.json`・ファイルの一覧・`dist/` の JS を確かめる（`pnpm check:pack`、[PLT-5](decisions/platform.md#plt-5-サプライチェーンへの備え)） |
+| `pnpm-workspace.yaml` | 開発用の依存を入れるときの、安全側の設定（PLT-5） |
 | `scripts/size.mjs` | バンドルサイズを測り、Day.js と比べる（`pnpm size`）。ビルドした `dist/` と Day.js を、入口ごとに 1 つのファイルにまとめて縮める。結果は [compatibility.md §4](compatibility.md#4-バンドルサイズ) に書く。パッケージの大きさは [performance.md §2](performance.md#2-サイズ) |
 | `scripts/bench.mjs` | 性能を測り、Day.js と比べる（`pnpm bench`）。引数で実行環境を選ぶ（`node`・`chromium`・`firefox`。省くと `node`）。ブラウザは Playwright で動かす。倍率に目印（🟢⚪🟡🔴）を付けて出す。全件の結果は [performance.md §3](performance.md#3-性能) に、利用者向けの要約は [compatibility.md §5](compatibility.md#5-性能) に書く |
 | `scripts/bench-cases.mjs` | 性能を比べる事例と、測り方。事例ごとに、くり返しの回数を決めてから 7 回測り、中央値を採る。ライブラリごとに別の関数を作り、交互に測る |
