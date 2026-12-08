@@ -8,7 +8,7 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 
 - Phase 0（調査・要件）から Phase 9（リリース準備）まで、すべて完了
   - Phase 9 で決めたこと: MIT・0.1.0・`engines` は書かない（PLT-2・PLT-4）、サプライチェーンへの備え（PLT-5）
-  - npm には未公開。リポジトリも公開していない（`package.json` に `repository` はない）
+  - リポジトリは公開（<https://github.com/piayo/intay>）。npm には未公開
 - 次の一手: 公開するかどうかは、ユーザーが決める。手順は [CONTRIBUTING.md](CONTRIBUTING.md)
   - パッケージの名前は `@piayo/intay`（PLT-4）。import も `"@piayo/intay"` と書く
 - 性能の改善（2026-12-08）: 調査と実験のうえ、段 1〜4 を `src/` に入れた（BHV-12・BHV-13）。測った 3 つの環境で、Day.js の 3 倍を超える操作はなくなった。🟡 が 1 件残る（`Z` で終わる文字列からの生成。Node.js と Chromium で 1.4〜1.5 倍）。結果・試した案・次の候補は [docs/performance.md](docs/performance.md) にある

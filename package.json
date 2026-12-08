@@ -12,7 +12,15 @@
     "temporal",
     "time"
   ],
+  "homepage": "https://github.com/piayo/intay#readme",
+  "bugs": {
+    "url": "https://github.com/piayo/intay/issues"
+  },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/piayo/intay.git"
+  },
   "files": [
     "dist",
     "docs/api.md",

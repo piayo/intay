@@ -84,4 +84,4 @@ MIT。変更履歴は [CHANGELOG.md](CHANGELOG.md)。
 
 ## 開発
 
-開発とリリースの手順は、リポジトリの `CONTRIBUTING.md` と `AGENTS.md` にある。
+開発とリリースの手順は、リポジトリの [CONTRIBUTING.md](https://github.com/piayo/intay/blob/main/CONTRIBUTING.md) と [AGENTS.md](https://github.com/piayo/intay/blob/main/AGENTS.md) にある。
