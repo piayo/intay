@@ -25,7 +25,7 @@ for (const file of FILES) {
   const text = readFileSync(join(root, file), "utf8");
   for (const [, block] of text.matchAll(/```ts\n([\s\S]*?)```/g)) {
     // default export を import している例は、ロケールが en の関数で確かめる
-    const intay = /import intay from "intay"/.test(block) ? defaultIntay : ja;
+    const intay = block.includes('import intay from "@piayo/intay"') ? defaultIntay : ja;
     for (const line of block.split("\n")) {
       const match = LINE.exec(line.trim());
       if (match === null || !LITERAL.test(match[2].trim())) continue;

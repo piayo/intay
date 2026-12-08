@@ -41,8 +41,12 @@ function checkManifest(pkg, label) {
   ]) {
     if (pkg.scripts?.[name] !== undefined) problems.push(`${label}: scripts.${name} がある`);
   }
-  for (const key of ["bin", "gypfile", "publishConfig"]) {
+  for (const key of ["bin", "gypfile"]) {
     if (pkg[key] !== undefined) problems.push(`${label}: ${key} がある`);
+  }
+  // スコープ付きの名前を公開するための access だけを許す。registry などを書くと、出す先が変わる
+  if (JSON.stringify(pkg.publishConfig) !== '{"access":"public"}') {
+    problems.push(`${label}: publishConfig が { access: "public" } でない`);
   }
   if (pkg.private === true) problems.push(`${label}: private が true`);
 }

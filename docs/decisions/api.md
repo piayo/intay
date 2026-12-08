@@ -19,7 +19,7 @@
   - 置き換えるときは、`createIntay()` で作った関数を自分のモジュールから export し、それを import して使う
 
 ```ts
-import { createIntay } from "intay";
+import { createIntay } from "@piayo/intay";
 
 export const intay = createIntay({ locale: "ja" });
 
@@ -44,8 +44,8 @@ intay.locale();                                  // "ja"
   - TypeScript 7.0 で、型定義の出力まで含めて動くことを確かめた（`test/types/namespace.ts`）
 
 ```ts
-import { createIntay } from "intay";
-import type * as types from "intay";
+import { createIntay } from "@piayo/intay";
+import type * as types from "@piayo/intay";
 
 const intay = createIntay({ locale: "ja" });
 declare namespace intay {

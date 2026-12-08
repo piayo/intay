@@ -1,5 +1,5 @@
 {
-  "name": "intay",
+  "name": "@piayo/intay",
   "version": "0.1.0",
   "description": "A date library with the same interface as Day.js, built on Temporal and Intl",
   "keywords": [
@@ -28,6 +28,9 @@
       "default": "./dist/index.js"
     },
     "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "dev": "vite example --open",

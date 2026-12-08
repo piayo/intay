@@ -24,7 +24,7 @@ npm への公開は、取り消せない。順に行い、飛ばさない。
 ### 初回だけ
 
 1. npm のアカウントで、2 要素認証を有効にする
-2. パッケージの名前（`intay`）が空いていることを確かめる。空いていなければ、スコープ付きの名前にして、`package.json`・README・skill の名前を直す
+2. `npm whoami` で、スコープ（`@piayo`）を持つアカウントでログインしていることを確かめる
 3. 公開したあと、パッケージの設定の「Publishing access」を「Require two-factor authentication and disallow tokens」にする
 
 トークンは作らない。作ったとしても、リポジトリ・`.npmrc`・CI に置かない。
@@ -53,27 +53,27 @@ npm への公開は、取り消せない。順に行い、飛ばさない。
    pnpm check:pack --keep
    ```
 
-6. 公開する。作り直さず、5 の tarball をそのまま出す。先に `--dry-run` で、名前・版・ファイルの数を見る
+6. 公開する。作り直さず、5 の tarball をそのまま出す。先に `--dry-run` で、名前・版・ファイルの数を見る。スコープ付きの名前を誰でも入れられるようにする設定（`publishConfig.access`）は、`package.json` に書いてある
 
    ```sh
-   npm publish ./intay-<版>.tgz --dry-run
-   npm publish ./intay-<版>.tgz
+   npm publish ./piayo-intay-<版>.tgz --dry-run
+   npm publish ./piayo-intay-<版>.tgz
    ```
 
 7. レジストリにあるものが、5 で確かめたものと同じことを確かめる
 
    ```sh
-   npm view intay@<版> dist.integrity
+   npm view @piayo/intay@<版> dist.integrity
    ```
 
 8. タグを打ち、tarball を消す
 
    ```sh
    git tag v<版>
-   rm intay-<版>.tgz
+   rm piayo-intay-<版>.tgz
    ```
 
 ### 問題のある版を出してしまったら
 
-- `npm deprecate intay@<版> "<理由>"` で知らせ、直した版を出す
+- `npm deprecate @piayo/intay@<版> "<理由>"` で知らせ、直した版を出す
 - 身に覚えのない版が出ていたら、npm のパスワードと 2 要素認証を作り直し、npm のサポートに連絡する

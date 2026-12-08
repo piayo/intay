@@ -11,14 +11,14 @@ Intay は Day.js と同じ I/F を持つ。多くの呼び出しはそのまま�
 
 推測で書かない。必ず、インストールされている版に同梱された文書を読む。
 
-- `node_modules/intay/docs/api.md`: 全 API。見出しや表に「未実装」とある API は、その版では使えない
-- `node_modules/intay/docs/compatibility.md`: Day.js との I/F の違い、未決の挙動、範囲の外
+- `node_modules/@piayo/intay/docs/api.md`: 全 API。見出しや表に「未実装」とある API は、その版では使えない
+- `node_modules/@piayo/intay/docs/compatibility.md`: Day.js との I/F の違い、未決の挙動、範囲の外
 
 ## 手順
 
 ### 1. 前提を確かめる
 
-- `node_modules/intay/package.json` があること。なければ、インストールしてよいかを利用者に聞く
+- `node_modules/@piayo/intay/package.json` があること。なければ、インストールしてよいかを利用者に聞く
 - 実行環境に Temporal と `Intl.DurationFormat` があること
   - 対象のブラウザ（`browserslist` など）と Node.js の版（`engines` など）を確かめる
   - テストを動かす環境（Node.js、テスト用のブラウザ）も確かめる
@@ -71,8 +71,8 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 関数の名前は、呼び出し側が使っている名前に合わせる。そうすれば差分が import の行だけになる。
 
 ```ts
-import { createIntay } from "intay";
-import type * as intay from "intay";
+import { createIntay } from "@piayo/intay";
+import type * as intay from "@piayo/intay";
 
 // 以前に dayjs.locale("ja") で決めていたロケールを、ここで決める
 const dayjs = createIntay({ locale: "ja" });
@@ -108,7 +108,7 @@ export default dayjs;
 | `dayjs.locale()`（取得） | そのまま |
 | `dayjs.duration(...)` | そのまま |
 
-- `package.json` の依存に `intay` を足す
+- `package.json` の依存に `@piayo/intay` を足す
 - `dayjs` を `peerDependencies` に置いているライブラリなら、その扱いを利用者に確かめる。利用者側のプロジェクトにも影響する
 - バンドラーの設定（`external`・`globals`・事前バンドルの一覧など）に `dayjs` があれば、合わせて直す
 

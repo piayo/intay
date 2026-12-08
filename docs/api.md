@@ -40,7 +40,7 @@ Intay の全 API。Day.js と同じ I/F で、互換の範囲では同じ入力�
 既定のロケールを決めた関数を作る。作った関数どうしは状態を共有しない。グローバルな設定はない。
 
 ```ts
-import { createIntay } from "intay";
+import { createIntay } from "@piayo/intay";
 
 export const intay = createIntay({ locale: "ja" }); // locale: "ja" | "en"
 ```
@@ -52,7 +52,7 @@ export const intay = createIntay({ locale: "ja" }); // locale: "ja" | "en"
 `createIntay({ locale: "en" })` で作った関数。
 
 ```ts
-import intay from "intay";
+import intay from "@piayo/intay";
 
 intay.locale(); // "en"
 ```
@@ -653,7 +653,7 @@ intay("2026-12-04").locale("en").format("dddd, MMMM D");  // "Friday, December 4
 default export は、型の名前空間 `Intay` と `OpUnitType` も持つ。
 
 ```ts
-import intay from "intay";
+import intay from "@piayo/intay";
 
 const d: intay.Intay = intay();
 ```
@@ -661,8 +661,8 @@ const d: intay.Intay = intay();
 自分で作った関数でも `<関数名>.<型名>` の形で型を使いたいときは、型だけの名前空間を重ねる。
 
 ```ts
-import { createIntay } from "intay";
-import type * as types from "intay";
+import { createIntay } from "@piayo/intay";
+import type * as types from "@piayo/intay";
 
 const intay = createIntay({ locale: "ja" });
 declare namespace intay {

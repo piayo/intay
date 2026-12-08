@@ -6,7 +6,7 @@
 
 ## 0.1.0（未公開）
 
-最初の版。
+最初の版。パッケージの名前は `@piayo/intay`。
 
 - Day.js と同じ I/F の日時と期間。使える API は [docs/api.md](docs/api.md)
   - 生成、取得・設定、`add`・`subtract`、`startOf`・`endOf`、比較、`diff`、書式、書式を指定した解析、相対時間、期間

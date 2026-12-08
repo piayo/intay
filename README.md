@@ -18,7 +18,7 @@ Temporal と `Intl.DurationFormat` がある環境で動く。ポリフィルは
 ## インストール
 
 ```sh
-npm install intay
+npm install @piayo/intay
 ```
 
 ## 使い方
@@ -27,7 +27,7 @@ npm install intay
 
 ```ts
 // date.ts
-import { createIntay } from "intay";
+import { createIntay } from "@piayo/intay";
 
 export const intay = createIntay({ locale: "ja" });
 ```
@@ -64,10 +64,10 @@ Claude Code で使うときは、skill へのシンボリックリンクをプ�
 
 ```sh
 mkdir -p .claude/skills
-ln -s ../../node_modules/intay/skills/migrate-from-dayjs .claude/skills/migrate-from-dayjs
+ln -s ../../node_modules/@piayo/intay/skills/migrate-from-dayjs .claude/skills/migrate-from-dayjs
 ```
 
-そのうえで「Day.js を Intay に移行して」と頼む。ほかの AI ツールでは、`node_modules/intay/skills/migrate-from-dayjs/SKILL.md` を読ませる。
+そのうえで「Day.js を Intay に移行して」と頼む。ほかの AI ツールでは、`node_modules/@piayo/intay/skills/migrate-from-dayjs/SKILL.md` を読ませる。
 
 ## 安全のために
 
