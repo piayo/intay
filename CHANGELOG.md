@@ -4,7 +4,7 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
-## 0.2.0（未公開）
+## 0.2.0（2026-12-09）
 
 - 名前付きの export `intay` を足した。`import { intay } from "@piayo/intay"` と書いて、そのまま使える。default export と同じ関数で、既定のロケールは `en`
 - `intay.locale("ja")` で、既定のロケールを変えられるようにした。変えたあとに作る日時と期間に効く
