@@ -3,7 +3,7 @@
 Intay の全 API。Day.js と同じ I/F で、互換の範囲では同じ入力に同じ結果を返す。Day.js との違いは [compatibility.md](compatibility.md) にまとめている。
 
 - 例の出力は、タイムゾーン `Asia/Tokyo`、ロケール `ja` のとき
-- 例の `intay` は `createIntay({ locale: "ja" })` で作った関数
+- 例は、[§2](#2-準備) の `intay.locale("ja")` を呼んだあとのもの。ロケールで変わるのは、曜日・月の名前と相対時間の言葉だけ
 
 ## 目次
 
@@ -35,26 +35,28 @@ Intay の全 API。Day.js と同じ I/F で、互換の範囲では同じ入力�
 
 ## 2. 準備
 
-### `createIntay(options)`
+### `intay`
 
-既定のロケールを決めた関数を作る。作った関数どうしは状態を共有しない。グローバルな設定はない。
+import して、そのまま使う。
 
 ```ts
-import { createIntay } from "@piayo/intay";
+import { intay } from "@piayo/intay";
 
-export const intay = createIntay({ locale: "ja" }); // locale: "ja" | "en"
+intay("2026-12-04").format("ddd, MMM D"); // "Fri, Dec 4"
 ```
 
-アプリの中では、このように 1 つのモジュールで関数を作って export し、それを import して使う。
+default export も同じ関数。`import intay from "@piayo/intay"` とも書ける。
 
-### default export
+### `intay.locale(name)`
 
-`createIntay({ locale: "en" })` で作った関数。
+既定のロケールは `en`。日本語にするには、アプリの最初に 1 度呼ぶ。詳しくは [§13](#13-ロケール)。
 
 ```ts
-import intay from "@piayo/intay";
+import { intay } from "@piayo/intay";
 
-intay.locale(); // "en"
+intay.locale("ja");
+
+intay("2026-12-04").format("M月D日(dd)"); // "12月4日(金)"
 ```
 
 ## 3. 生成
@@ -582,22 +584,56 @@ intay.duration(0).toLocaleString({ secondsDisplay: "always" });                 
 
 ## 13. ロケール
 
-対応するロケールは `ja` と `en`。
+対応するロケールは `ja` と `en`。既定は `en`。
 
 | API | 意味 |
 |---|---|
-| `intay.locale()` | 関数の既定のロケールを返す。設定はできない |
+| `intay.locale()` | 関数の既定のロケールを返す |
+| `intay.locale(name)` | 関数の既定のロケールを変えて、その名前を返す |
 | `instance.locale()` | インスタンスのロケールを返す |
 | `instance.locale(name)` | ロケールだけを変えた新しいインスタンスを返す |
 
-- ロケールで変わるのは、名前を出す書式トークン（[§9.1](#91-formattemplate)）と相対時間（[§11](#11-相対時間)）の言葉
+- ロケールで変わるのは、名前を出す書式トークン（[§9.1](#91-formattemplate)）と相対時間（[§11](#11-相対時間)）・期間（[§12](#12-期間)）の言葉
+- インスタンスと期間は、作ったときの既定のロケールを持つ。その後で `intay.locale(name)` を呼んでも、すでに作ったものは変わらない
 - インスタンスのロケールは、`add` や `startOf` などの結果にも引き継ぐ
 - 名前は `"ja"` と `"en"` だけを受ける。`"ja-JP"` や `"fr"` などを渡すと、`TypeError` を投げる
+- `intay.locale(name)` は、同じ `intay` を import しているすべての場所に効く。アプリの最初に呼ぶか、言語を切り替えるときに呼ぶ
 
 ```ts
 intay.locale();                                           // "ja"
 intay("2026-12-04").locale("en").format("dddd, MMMM D");  // "Friday, December 4"
 ```
+
+```ts
+import { intay } from "@piayo/intay";
+
+const before = intay("2026-12-04");
+intay.locale("ja");                  // "ja"
+intay("2026-12-04").format("dddd");  // "金曜日"
+before.format("dddd");               // "Friday"（先に作ったものは変わらない）
+```
+
+### 13.1 `createIntay(options)`
+
+既定のロケールを決めた、別の関数を作る。既定のロケールは関数ごとに持ち、関数どうしでは共有しない。`intay` は、`createIntay({ locale: "en" })` で作った関数に当たる。
+
+```ts
+import { createIntay } from "@piayo/intay";
+
+const ja = createIntay({ locale: "ja" }); // locale: "ja" | "en"
+const en = createIntay({ locale: "en" });
+
+ja("2026-12-04").format("dddd"); // "金曜日"
+en("2026-12-04").format("dddd"); // "Friday"
+```
+
+次のようなときに使う。
+
+- ライブラリの中で使う。アプリが呼ぶ `intay.locale(name)` に左右されたくない
+- サーバーで、リクエストごとに言語が違う。1 つの既定を共有すると、ほかのリクエストの設定が混ざる
+- テストで、設定をテストごとに分けたい
+
+作った関数も `locale(name)` を持つ。変わるのは、その関数の既定だけ。
 
 ## 14. 単位
 
@@ -650,15 +686,15 @@ intay("2026-12-04").locale("en").format("dddd, MMMM D");  // "Friday, December 4
 | `Duration` | 期間（クラス） |
 | `DurationParts` | 期間を作るオブジェクト（`{ hours: 1, minutes: 30 }`） |
 
-default export は、型の名前空間 `Intay` と `OpUnitType` も持つ。
+`intay` は、型の名前空間 `Intay` と `OpUnitType` も持つ。
 
 ```ts
-import intay from "@piayo/intay";
+import { intay } from "@piayo/intay";
 
 const d: intay.Intay = intay();
 ```
 
-自分で作った関数でも `<関数名>.<型名>` の形で型を使いたいときは、型だけの名前空間を重ねる。
+`createIntay()`（[§13.1](#131-createintayoptions)）で作った関数でも `<関数名>.<型名>` の形で型を使いたいときは、型だけの名前空間を重ねる。重ねなくても、`import type { Intay } from "@piayo/intay"` で同じ型を使える。
 
 ```ts
 import { createIntay } from "@piayo/intay";

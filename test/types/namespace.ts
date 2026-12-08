@@ -18,5 +18,13 @@ import defaultIntay from "../../src/index.js";
 export const other: defaultIntay.Intay = defaultIntay(null);
 export const otherUnit: defaultIntay.OpUnitType = "month";
 
-// @ts-expect-error 関数のロケールは設定できない（API-1）
-intay.locale("en");
+// 名前付きの export も、同じ関数と同じ形の型
+import { intay as namedIntay } from "../../src/index.js";
+export const named: namedIntay.Intay = namedIntay(null);
+export const namedUnit: namedIntay.OpUnitType = "year";
+
+// 関数の既定のロケールは、名前を渡して変えられる（API-4）
+export const current: "ja" | "en" = intay.locale("en");
+
+// @ts-expect-error 対応していないロケールの名前は渡せない
+intay.locale("fr");

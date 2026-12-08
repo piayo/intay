@@ -4,6 +4,16 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
+## 0.2.0（未公開）
+
+- 名前付きの export `intay` を足した。`import { intay } from "@piayo/intay"` と書いて、そのまま使える。default export と同じ関数で、既定のロケールは `en`
+- `intay.locale("ja")` で、既定のロケールを変えられるようにした。変えたあとに作る日時と期間に効く
+  - 0.1.x では、名前を渡しても何も変えず、今の名前を返していた（型ではエラー）
+  - `createIntay()` で作った関数も同じ。既定のロケールは関数ごとに持ち、ほかの関数には効かない
+- README と [docs/api.md](docs/api.md) を、`intay` を import して使う形から始めるように直した。`createIntay()` の説明は、ロケールの節に移した
+- 移行の skill を、モジュールを作らずに import の行を変える形に直した
+- これまでの書き方（default export・`createIntay()`）は、そのまま使える
+
 ## 0.1.1（2026-12-08）
 
 - `package.json` に、リポジトリの URL（`repository`・`homepage`・`bugs`）を足した

@@ -23,22 +23,14 @@ npm install @piayo/intay
 
 ## 使い方
 
-アプリの中で 1 度だけ関数を作り、それを import して使う。グローバルな設定はない。
+import して、そのまま使う。
 
 ```ts
-// date.ts
-import { createIntay } from "@piayo/intay";
-
-export const intay = createIntay({ locale: "ja" });
-```
-
-```ts
-import { intay } from "./date";
+import { intay } from "@piayo/intay";
 
 intay("2026-12-04").add(1, "month").startOf("month").format("YYYY-MM-DD"); // "2027-01-01"
-intay("2026-12-04").format("YYYY年M月D日(dd)");                            // "2026年12月4日(金)"
 intay("2026-12-04 10:00").isSame("2026-12-04 23:00", "day");              // true
-intay("2026-12-01").from(intay("2026-12-04"));                            // "3日前"
+intay("2026-12-04").format("dddd, MMMM D");                               // "Friday, December 4"
 intay.duration(90, "minutes").asHours();                                  // 1.5
 ```
 
@@ -46,13 +38,44 @@ intay.duration(90, "minutes").asHours();                                  // 1.5
 
 全 API は [docs/api.md](docs/api.md)。
 
+### 日本語で出す
+
+曜日・月の名前と相対時間の言葉は、既定では英語（`en`）。アプリの最初に `intay.locale("ja")` を 1 度呼ぶと、その後に作る日時が日本語になる。
+
+```ts
+import { intay } from "@piayo/intay";
+
+intay.locale("ja");
+
+intay("2026-12-04").format("YYYY年M月D日(dd)"); // "2026年12月4日(金)"
+intay("2026-12-01").from(intay("2026-12-04")); // "3日前"
+```
+
+- 実行中に呼んでもよい。利用者が選んだ言語に合わせて切り替えられる
+- 1 か所だけ変えるなら、インスタンスの `locale()` を使う: `intay("2026-12-04").locale("en")`
+- 設定をほかと分けたいときは、`createIntay()` で別の関数を作る（[docs/api.md §13.1](docs/api.md#131-createintayoptions)）
+
 ## Day.js からの移行
 
-呼び出しの多くはそのまま動く。書き換えるのは次の 3 つ。
+呼び出しの多くはそのまま動く。書き換えるのは次の 4 つ。
 
-- import の行
-- プラグインの `extend()`: 消す。必要な機能は最初から入っている
-- ロケールのグローバル設定: `createIntay({ locale })` に置き換える
+```ts
+// 前
+import dayjs from "dayjs";
+import "dayjs/locale/ja";
+import relativeTime from "dayjs/plugin/relativeTime";
+dayjs.extend(relativeTime);
+dayjs.locale("ja");
+
+// 後
+import dayjs from "@piayo/intay";
+dayjs.locale("ja");
+```
+
+- import の行: `"dayjs"` を `"@piayo/intay"` に変える
+- ロケールの import（`dayjs/locale/ja`）: 消す。`ja` と `en` は最初から入っている。`dayjs.locale("ja")` はそのまま
+- プラグインの import と `extend()`: 消す。必要な機能は最初から入っている
+- 型の `dayjs.Dayjs`: `dayjs.Intay` に書き換える
 
 I/F の違いと範囲の外の機能は、[docs/compatibility.md](docs/compatibility.md) にまとめている。
 

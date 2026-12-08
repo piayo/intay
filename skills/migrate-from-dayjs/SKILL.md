@@ -40,7 +40,7 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 - import している場所（Day.js を包んだ自前のモジュールがあるかどうかも）
 - 外に公開しているもの（ライブラリの場合）: Day.js やプラグインの再 export、Day.js のインスタンスを受け渡す公開の関数と型、`peerDependencies`、文書に書いた「Day.js の書式」「Day.js が読める文字列」
 - 当てているプラグイン
-- ロケールの設定（グローバルに設定しているか、実行中に切り替えているか）と、渡しているロケールの名前（`"ja"`・`"en"` のほかは使えない。`"ja-JP"` も使えない）
+- ロケールの設定と、渡しているロケールの名前（`"ja"`・`"en"` のほかは使えない。`"ja-JP"` も使えない）。`dayjs.locale(name, object)` のように、ロケールを登録・上書きしていないかも見る
 - 使っている型
 - 書式文字列と、書式を指定した解析の書式（解析では、書式の配列や、3 番目の引数のロケール名を渡していないかも見る）
 - 使っているメソッドと単位（単位は、大文字や、`add`・`diff` に渡す `"D"`・`"date"` のような書き方がないかも見る）
@@ -59,14 +59,22 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 | 書き換える | プラグイン、ロケールの設定、型の名前空間 | 手順 4・5 |
 | 結果が変わる | `compatibility.md` の「I/F の違い」に当たる呼び出し（読めない形の文字列、表にない単位の名前など） | 場所と違いを利用者に報告し、直し方を確かめてから手順 5 で直す |
 | 公開 I/F が変わる | プラグインの再 export（Intay にプラグインの実体はない）、公開の関数と型に出ている Day.js のインスタンス、外から受け取る書式文字列と日時の文字列 | 影響を受ける利用側と違いを利用者に報告し、進め方を確かめる |
-| 移行できない | `utc`・`timezone`・`weekOfYear` などの範囲の外のプラグイン、「未実装」の API、`ja`・`en` 以外のロケール、書式・解析の範囲の外のトークン、解析に渡す書式の配列とロケール名の引数、`diff` に渡す `"quarter"`、`duration()` に渡す ISO 8601 の文字列 | **ここで止める** |
+| 移行できない | `utc`・`timezone`・`weekOfYear` などの範囲の外のプラグイン、「未実装」の API、`ja`・`en` 以外のロケール、`dayjs.locale(name, object)` によるロケールの登録・上書き、書式・解析の範囲の外のトークン、解析に渡す書式の配列とロケール名の引数、`diff` に渡す `"quarter"`、`duration()` に渡す ISO 8601 の文字列 | **ここで止める** |
 
 移行できない項目が 1 つでもあれば、書き換えを始めない。場所（ファイルと行）と理由を一覧にして利用者に報告し、進め方を聞く。代わりの実装を勝手に作らない。
 
-### 4. Intay の関数を作るモジュールを 1 つ置く
+### 4. import する先を決める
 
-- Day.js を包んだ自前のモジュールがあれば、その中身だけを置き換える。呼び出し側の import は変えずに済む
-- なければ、新しく 1 つ作る
+ふつうは、パッケージの関数をそのまま import する。モジュールは作らない。既定のロケールは `en` で、`locale(name)` で変えられる。どちらも Day.js と同じ。
+
+```ts
+import dayjs from "@piayo/intay"; // import { intay } from "@piayo/intay" とも書ける
+```
+
+次のどちらかに当たるときだけ、Intay の関数を作るモジュールを 1 つ置く。
+
+- Day.js を包んだ自前のモジュールがある: その中身だけを置き換える。呼び出し側の import は変えずに済む
+- `dayjs.Dayjs` の形の型を、名前を変えずに使い続けたい: 新しく 1 つ作る。名前を変えてよければ、`dayjs.Intay` に書き換えるだけで済み、モジュールは要らない
 
 関数の名前は、呼び出し側が使っている名前に合わせる。そうすれば差分が import の行だけになる。
 
@@ -74,7 +82,7 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 import { createIntay } from "@piayo/intay";
 import type * as intay from "@piayo/intay";
 
-// 以前に dayjs.locale("ja") で決めていたロケールを、ここで決める
+// 既定のロケールを決める。作ったあとに dayjs.locale(name) で変えることもできる
 const dayjs = createIntay({ locale: "ja" });
 
 // 型を dayjs.Dayjs の形で使っている場合だけ要る。使っている型の名前に合わせる
@@ -101,15 +109,16 @@ export default dayjs;
 
 | Day.js | Intay |
 |---|---|
-| `import dayjs from "dayjs"` | 手順 4 のモジュールから import する |
+| `import dayjs from "dayjs"` | 手順 4 で決めた先から import する（`"@piayo/intay"` か、作ったモジュール） |
 | `import x from "dayjs/plugin/..."` と `dayjs.extend(x)` | 消す。`customParseFormat`・`isBetween`・`isSameOrAfter`・`isSameOrBefore`・`relativeTime`・`duration` は本体に入っている |
-| `import "dayjs/locale/ja"` と `dayjs.locale("ja")` | 消す。ロケールは手順 4 の `createIntay({ locale })` で決める |
-| 実行中の `dayjs.locale("en")`（切り替え） | 使えない。インスタンスの `locale("en")` か、別の `createIntay()` に書き換える。書き換え方を利用者に確かめる |
-| `dayjs.locale()`（取得） | そのまま |
+| `import "dayjs/locale/ja"` | 消す。`ja` と `en` は最初から入っている |
+| `dayjs.locale("ja")`（設定・実行中の切り替え）と `dayjs.locale()`（取得） | そのまま |
+| `dayjs.locale(name, object)`（ロケールの登録・上書き） | 使えない。手順 3 の「移行できない」として扱う |
 | `dayjs.duration(...)` | そのまま |
 
 - `package.json` の依存に `@piayo/intay` を足す
 - `dayjs` を `peerDependencies` に置いているライブラリなら、その扱いを利用者に確かめる。利用者側のプロジェクトにも影響する
+  - アプリが `dayjs.locale(name)` で決めたロケールにライブラリが従う作りなら、移行後も、アプリとライブラリが同じ `@piayo/intay` の実体を import する必要がある（`peerDependencies` に置く）
 - バンドラーの設定（`external`・`globals`・事前バンドルの一覧など）に `dayjs` があれば、合わせて直す
 
 ### 6. 確かめる
@@ -144,4 +153,3 @@ export default dayjs;
 - 移行できない項目があるのに、書き換えを始める
 - テストの期待値を、報告せずに書き換える
 - Day.js と Intay が混ざった状態で、完了とする（段階的な移行を利用者が決めた場合は除く）
-- グローバルな設定を再現するために、可変の状態を自前で作る

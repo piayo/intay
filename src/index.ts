@@ -10,7 +10,15 @@ export { Intay } from "./instance.js";
 export type { IntayInput } from "./instance.js";
 export type { IntayOptions, LocaleName, OpUnitType, Unit, UnitType } from "./types.js";
 
-/** 既定のロケールが `en` の関数。`intay.Intay` の形で型も使える（API-2）。 */
+/**
+ * 既定のロケールが `en` の関数。`intay.locale(name)` で変えられる（API-4）。
+ * `intay.Intay` の形で型も使える（API-2）。
+ *
+ * ```ts
+ * import { intay } from "@piayo/intay";
+ * intay().format("YYYY-MM-DD");
+ * ```
+ */
 const intay = createIntay({ locale: "en" });
 declare namespace intay {
   /** インスタンスの型。 */
@@ -18,4 +26,6 @@ declare namespace intay {
   /** `startOf` などに渡せる単位。 */
   type OpUnitType = types.OpUnitType;
 }
+// 名前付きでも default でも、同じ関数を import できる
+export { intay };
 export default intay;

@@ -14,8 +14,14 @@ export interface IntayStatic {
    * 読んだ日時を同じ書式で出し直した文字列が、入力と一致するときだけ正しい日時にする。
    */
   (input?: IntayInput, format?: string, strict?: boolean): Intay;
-  /** この関数の既定のロケール。設定はできない（API-1）。 */
+  /** この関数の既定のロケールを返す。 */
   locale(): LocaleName;
+  /**
+   * この関数の既定のロケールを変えて、その名前を返す（API-4）。対応していない名前は `TypeError`。
+   *
+   * 変えたあとに作るインスタンスと期間に効く。すでに作ったものは変わらない。
+   */
+  locale(name: LocaleName): LocaleName;
   /**
    * 期間を作る（BHV-10）。
    *
@@ -29,7 +35,7 @@ export interface IntayStatic {
 }
 
 /**
- * 既定のロケールを決めた関数を作る。モジュール単位の状態は持たない（API-1）。
+ * 既定のロケールを決めた関数を作る。既定のロケールは関数ごとに持ち、関数どうしでは共有しない（API-4）。
  *
  * ```ts
  * const intay = createIntay({ locale: "ja" });
@@ -37,8 +43,19 @@ export interface IntayStatic {
  * ```
  */
 export function createIntay(options: IntayOptions): IntayStatic {
-  const { locale } = options;
+  let { locale } = options;
   assertLocale(locale);
+  function getOrSetLocale(): LocaleName;
+  function getOrSetLocale(name: LocaleName): LocaleName;
+  function getOrSetLocale(name?: LocaleName, ...rest: unknown[]): LocaleName {
+    // 型にない引数（ロケールを登録するオブジェクトなど）を、黙って無視しない
+    if (rest.length > 0) throw new TypeError("intay: locale にはロケールの名前だけを渡せます");
+    if (name !== undefined) {
+      assertLocale(name);
+      locale = name;
+    }
+    return locale;
+  }
   const intay = (input?: IntayInput, format?: string, strict?: boolean): Intay => {
     // 型にない引数（書式の配列、3 番目のロケール名など）を、黙って無視しない
     if (format != null && typeof format !== "string") {
@@ -60,7 +77,7 @@ export function createIntay(options: IntayOptions): IntayStatic {
     return new Intay(toValue(input, zone), locale, zone);
   };
   return Object.assign(intay, {
-    locale: (): LocaleName => locale,
+    locale: getOrSetLocale,
     duration: (input?: number | DurationParts, unit?: OpUnitType): Duration =>
       createDuration(input, unit, locale),
     isDuration: (value: unknown): value is Duration => value instanceof Duration,

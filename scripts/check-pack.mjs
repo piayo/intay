@@ -101,7 +101,13 @@ try {
   for (const path of expected) {
     if (!actual.has(path)) problems.push(`あるはずのファイルがない: ${path}`);
   }
-  for (const target of Object.values(pkg.exports["."])) {
+  // exports の入口は、決めたものだけ。どれも、tarball の中のファイルを指すこと
+  const entries = Object.keys(pkg.exports).join(" ");
+  if (entries !== ". ./package.json") problems.push(`exports の入口が違う: ${entries}`);
+  const targets = Object.values(pkg.exports).flatMap((entry) =>
+    typeof entry === "string" ? [entry] : Object.values(entry),
+  );
+  for (const target of targets) {
     if (!actual.has(target.replace(/^\.\//, ""))) problems.push(`exports の先がない: ${target}`);
   }
 
