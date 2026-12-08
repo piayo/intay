@@ -47,9 +47,24 @@ export interface Fields {
 /**
  * 欄からローカルの日時を作る。
  *
+ * 範囲内の値は、そのまま日時にする。
  * 範囲外の値（13 月、0 日、25 時など）は繰り上げ・繰り下げる。1 月 1 日 0 時から順に足す。
  */
 export function fromFields(fields: Fields, timeZone: string): Temporal.ZonedDateTime {
+  try {
+    // 範囲外の値は RangeError になるので、下の手順に回す
+    return new Temporal.PlainDateTime(
+      fields.year,
+      fields.month,
+      fields.day,
+      fields.hour,
+      fields.minute,
+      fields.second,
+      fields.millisecond,
+    ).toZonedDateTime(timeZone);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+  }
   return Temporal.PlainDateTime.from({ year: fields.year, month: 1, day: 1 })
     .add({ months: fields.month - 1 })
     .add({ days: fields.day - 1 })
@@ -81,6 +96,26 @@ function parseText(text: string, timeZone: string): Temporal.ZonedDateTime {
     },
     timeZone,
   );
+}
+
+/** 表せるエポックミリ秒の上限。下限は、この符号を変えた値。`Date` と Temporal で同じ。 */
+const MAX_EPOCH_MILLISECONDS = 8.64e15;
+
+/** 表せるエポックミリ秒ならその値、表せなければ `NaN`。`-0` は `0` にする。 */
+export const validMs = (ms: number): number =>
+  Math.abs(ms) <= MAX_EPOCH_MILLISECONDS ? ms + 0 : Number.NaN;
+
+/**
+ * 日時のオブジェクトを作らなくてもエポックミリ秒が決まる入力なら、その値（不正な日時は `NaN`）。
+ * 文字列などは `undefined`（BHV-12）。
+ *
+ * 数値は、小数を切り捨てる。
+ */
+export function epochOf(input: unknown): number | undefined {
+  if (input === undefined) return Date.now();
+  if (typeof input === "number") return validMs(Math.trunc(input));
+  if (input instanceof Date) return validMs(input.getTime());
+  return undefined;
 }
 
 /** インスタンス以外の入力を解釈する。 */

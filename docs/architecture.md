@@ -4,7 +4,11 @@
 
 ## 1. 内部表現
 
-- インスタンスは `Temporal.ZonedDateTime | null` を 1 つと、ロケールを持つ。`null` は不正な日時（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
+- インスタンスは、ローカルのタイムゾーンの `Temporal.ZonedDateTime` 1 つと、ロケールを表す。不正な日時は `null`（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
+- 実際に必ず持つのは、エポックミリ秒とロケールだけ。Temporal のオブジェクトは、要るときに作って控える（[BHV-12](decisions/behavior.md#bhv-12-temporal-のオブジェクトは要るときに作り作ったものは控える)）
+  - `ZonedDateTime`: 初めて要るときに作る。エポックミリ秒だけで決まる操作では、作らない
+  - `PlainDateTime`: 欄を初めて読むときに、`ZonedDateTime` から作る。欄は、ここから読む
+  - 日付の整数（年・月・日を 1 つに詰めたもの）: 日・月・年を単位にした比較で、初めて使うときに作る
 - 状態は、通常のプロパティに数値と文字列で持つ（インスタンスは `$ms`・`$L`、期間は `$ms`・`$d`・`$L`）。`ZonedDateTime` は、その控えとして private なフィールドに持つ。Proxy に包まれたものや写しには控えがないので、`$ms` から作り直す（[API-3](decisions/api.md#api-3-インスタンスと期間はproxy-に包んでも使える)）
 - クラスに private なメソッドは置かない。`this` を受け取るモジュール内の関数にする（Proxy 越しに呼べるようにするため）
 - 精度はミリ秒。生成のときにミリ秒より下を切り捨てる
@@ -14,11 +18,11 @@
 
 | 入力 | 解釈 |
 |---|---|
-| なし / `undefined` | `Date.now()` をローカルの `ZonedDateTime` にする |
+| なし / `undefined` | `Date.now()` をエポックミリ秒として持つ |
 | `null` / 解析できない値 | 不正 |
-| `Date` / 数値 | エポックミリ秒から、ローカルの `ZonedDateTime` にする |
+| `Date` / 数値 | エポックミリ秒として持つ。数値の小数は切り捨てる。表せない値は不正 |
 | オフセット付きの文字列 | `Instant` として読み、ローカルの `ZonedDateTime` にする |
-| オフセットなしの文字列 | 1 月 1 日 0 時の `PlainDateTime` に各欄を足してから、ローカルの `ZonedDateTime` にする（[BHV-3](decisions/behavior.md#bhv-3-文字列は決まった形だけを読む)） |
+| オフセットなしの文字列 | 欄から `PlainDateTime` を作り、ローカルの `ZonedDateTime` にする。範囲外の値があるときは、1 月 1 日 0 時の `PlainDateTime` に各欄を足す（[BHV-3](decisions/behavior.md#bhv-3-文字列は決まった形だけを読む)） |
 | インスタンス | 同じ日時とロケール |
 | 文字列と書式 | 書式に従って欄を読み、ない欄を今日の日付から補ってから、ローカルの `ZonedDateTime` にする（[BHV-6](decisions/behavior.md#bhv-6-書式を指定した解析の規則)） |
 
@@ -30,7 +34,7 @@ Temporal は、範囲外の値と読めない文字列で `RangeError` を投げ
 src/
 ├── index.ts       # 公開する名前と default export（済）
 ├── create.ts      # createIntay()（済）
-├── input.ts       # 入力 → ZonedDateTime | null（済）
+├── input.ts       # 入力 → エポックミリ秒か、ZonedDateTime | null（済）
 ├── instance.ts    # Intay クラス: 取得・設定・算術・境界・比較・diff・変換（済）
 ├── types.ts       # 公開する型（済）
 ├── units.ts       # 単位名の正規化（済）
@@ -54,16 +58,18 @@ src/
 
 | 対象 | 方針 |
 |---|---|
-| 算術 | 日以上は `ZonedDateTime.add()` で暦どおりに足す。夏時間の日も 1 日は 1 日。時以下は経過時間で足す |
+| 算術 | 日以上は `ZonedDateTime.add()` で暦どおりに足す。夏時間の日も 1 日は 1 日。時以下は経過時間で足す（エポックミリ秒に足すだけで、`ZonedDateTime` は作らない） |
 | 設定 | `PlainDateTime` の上で差を足してから、`ZonedDateTime` に戻す。同じ日の中の変更は `with()` で戻し、今のオフセットを保つ |
 | 境界 | 日以上の `startOf` は、`PlainDate` を丸めてから `toZonedDateTime()` でその日の最初の時点にする。`endOf` は次の境界から 1 ミリ秒引く。時以下は `with()` で下の欄を 0 または最大にする |
-| 比較 | 両方を `startOf(unit)` してから、時点を比べる（[BHV-7](decisions/behavior.md#bhv-7-比較の規則)）。単位がなければ、ミリ秒の `startOf`（何もしない）になる。比べた結果は負・0・正の数で持ち、不正な日時は `NaN` にする。`NaN` との比較はどれも偽になるので、不正な日時の分岐が要らない |
-| 差分 | 時以下は `epochMilliseconds` の差、日と週はそれにオフセットの差を足したものを、単位の長さで割る。月と年は、`ZonedDateTime.add()` で月を足した日時を基準にして数える（[BHV-8](decisions/behavior.md#bhv-8-差分の数え方)）。Temporal の `until()` は使わない |
+| 比較 | 両方を `startOf(unit)` してから時点を比べるのと、同じ結果にする（[BHV-7](decisions/behavior.md#bhv-7-比較の規則)）。単位がなければ、エポックミリ秒どうしを比べる。日・月・年は、日付の整数どうしを比べる（[BHV-12](decisions/behavior.md#bhv-12-temporal-のオブジェクトは要るときに作り作ったものは控える)）。週・時・分・秒は、両方を `startOf` する。比べた結果は負・0・正の数で持ち、不正な日時は `NaN` にする。`NaN` との比較はどれも偽になるので、不正な日時の分岐が要らない |
+| 差分 | 時以下はエポックミリ秒の差（`ZonedDateTime` は作らない）、日と週はそれにオフセットの差を足したものを、単位の長さで割る。月と年は、`ZonedDateTime.add()` で月を足した日時を基準にして数える（[BHV-8](decisions/behavior.md#bhv-8-差分の数え方)）。Temporal の `until()` は使わない |
 | 相対時間 | `relative.ts` は日時を知らない。差を単位ごとに数える関数を `instance.ts` から受け取り、[BHV-9](decisions/behavior.md#bhv-9-相対時間の判定) の表で言い表す。`instance → relative` の向きを保つため |
-| 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
+| 取得 | 欄は、控えた `PlainDateTime` から読む。`ZonedDateTime` から読むより速い |
+| 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。欄は、控えた `PlainDateTime` から読む。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
 | 書式を指定した解析 | 書式を、数字を読むトークンと、読み飛ばす文字数の並びにしてから、入力に左から当てる。厳密なときは、書式の出力と入力を比べる |
 | ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から 1 度だけ作る（[BHV-5](decisions/behavior.md#bhv-5-月名曜日午前午後は-intl-から作る)）。名前を出すトークンを初めて使ったときに作る |
-| 不正な日時 | Temporal の例外は生成の段階で捕まえて、`null` にする。以降の操作は `null` を伝える |
+| 変換 | `toISOString()` は、エポックミリ秒から `Date` で作る。Temporal の `Instant` をミリ秒まで出した形と同じになる |
+| 不正な日時 | Temporal の例外は生成の段階で捕まえて、`null` にする。エポックミリ秒は `NaN` にする。以降の操作は、それを伝える |
 
 ## 4. 開発環境
 
@@ -79,7 +85,7 @@ src/
 | `scripts/check-docs.mjs` | 文書のリンク・アンカー・同梱の範囲を確かめる（`pnpm check:docs`） |
 | `scripts/check-examples.mjs` | README と `docs/api.md` に載せた例の出力を、ビルドした `dist/` で確かめる（`pnpm check:examples`） |
 | `scripts/size.mjs` | バンドルサイズを測り、Day.js と比べる（`pnpm size`）。ビルドした `dist/` と Day.js を、入口ごとに 1 つのファイルにまとめて縮める。結果は [compatibility.md §4](compatibility.md#4-バンドルサイズ) に書く。パッケージの大きさは [performance.md §2](performance.md#2-サイズ) |
-| `scripts/bench.mjs` | 性能を測り、Day.js と比べる（`pnpm bench`）。引数で実行環境を選ぶ（`node`・`chromium`・`firefox`・`webkit`。省くと `node`）。ブラウザは Playwright で動かす。倍率に目印（🟢⚪🟡🔴）を付けて出す。全件の結果は [performance.md §3](performance.md#3-性能) に、利用者向けの要約は [compatibility.md §5](compatibility.md#5-性能) に書く |
+| `scripts/bench.mjs` | 性能を測り、Day.js と比べる（`pnpm bench`）。引数で実行環境を選ぶ（`node`・`chromium`・`firefox`。省くと `node`）。ブラウザは Playwright で動かす。倍率に目印（🟢⚪🟡🔴）を付けて出す。全件の結果は [performance.md §3](performance.md#3-性能) に、利用者向けの要約は [compatibility.md §5](compatibility.md#5-性能) に書く |
 | `scripts/bench-cases.mjs` | 性能を比べる事例と、測り方。事例ごとに、くり返しの回数を決めてから 7 回測り、中央値を採る。ライブラリごとに別の関数を作り、交互に測る |
 | `scripts/bundle.mjs` | 上の 2 つが使う。コードを Vite で 1 つのファイルにまとめる。Intay と同じ機能にした Day.js の入口も持つ |
 | `AGENTS.md` / `CLAUDE.md` | AI エージェント向けの入口。`CLAUDE.md` は `AGENTS.md` を読み込むだけ |

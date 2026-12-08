@@ -1,6 +1,6 @@
 import { addendsOf, Duration } from "./duration.js";
 import { DEFAULT_TEMPLATE, format, INVALID_DATE } from "./format.js";
-import { fromEpochMilliseconds, orInvalid, toZoned } from "./input.js";
+import { epochOf, fromEpochMilliseconds, orInvalid, toZoned, validMs } from "./input.js";
 import { assertLocale } from "./locale/index.js";
 import { relativeTime } from "./relative.js";
 import type { LocaleName, OpUnitType, UnitType } from "./types.js";
@@ -15,7 +15,7 @@ function fieldOf(unit: UnitType): Field {
   return field;
 }
 
-function getField(zdt: Temporal.ZonedDateTime, field: Field): number {
+function getField(zdt: Temporal.PlainDateTime, field: Field): number {
   switch (field) {
     case "month":
       return zdt.month - 1;
@@ -268,6 +268,54 @@ function restore(ms: unknown): Temporal.ZonedDateTime | null {
  */
 let zonedOf: (instance: Intay) => Temporal.ZonedDateTime | null;
 
+/**
+ * インスタンスの欄を読むための、時計の日時。初めて読むときに作って、控える（BHV-12）。
+ *
+ * `ZonedDateTime` の欄を読むより、`PlainDateTime` の欄を読むほうが速い。
+ */
+let plainOf: (instance: Intay) => Temporal.PlainDateTime | null;
+
+/**
+ * 日付を 1 つの整数に詰めたもの。下位から、日 5 ビット、月 4 ビット、1970 年からの年。
+ *
+ * 大小が日付の前後と一致する。右に 5 ビットずらすと年月、9 ビットずらすと年だけの比較になる。
+ * 表せる年（-271821〜275760）は、32 ビットに収まる。
+ */
+const dateKey = (date: { year: number; month: number; day: number }): number =>
+  ((((date.year - 1970) << 4) + date.month) << 5) + date.day;
+
+/** 表せる範囲の最初の年（紀元前 271821 年）を、日付の整数の年の部分にしたもの。 */
+const FIRST_YEAR = -271821 - 1970;
+
+/** 日付の整数で比べられる単位と、ずらすビット数。 */
+const KEY_SHIFTS: Partial<Record<NormalizedUnit, number>> = { day: 0, date: 0, month: 5, year: 9 };
+
+/** インスタンスの日付の整数。初めて読むときに作って、控える。不正な日時は `undefined`。 */
+let keyOf: (instance: Intay) => number | undefined;
+
+/** 比べる相手の日付の整数。 */
+function keyOfInput(input: IntayInput): number | undefined {
+  if (input instanceof Intay) return keyOf(input);
+  const zdt = toZoned(input);
+  return zdt === null ? undefined : dateKey(zdt);
+}
+
+/** インスタンスのエポックミリ秒。日時のオブジェクトを作らない（BHV-12）。不正な日時は `NaN`。 */
+let msOf: (instance: Intay) => number;
+
+/** ロケールだけを変えた写しを作る。日時のオブジェクトを作っていなければ、作らないまま写す。 */
+let copyOf: (instance: Intay, locale: LocaleName) => Intay;
+
+/** 比べる相手のエポックミリ秒。不正な日時は `NaN`。 */
+function msOfInput(input: IntayInput): number {
+  if (input instanceof Intay) return msOf(input);
+  return epochOf(input) ?? toZoned(input)?.epochMilliseconds ?? Number.NaN;
+}
+
+/** 時以下の単位か。 */
+const isClockUnit = (unit: NormalizedUnit): unit is keyof typeof MILLISECONDS =>
+  unit in MILLISECONDS;
+
 /** 比べる相手の日時。インスタンスならその日時、ほかは生成と同じ規則で読む。 */
 function zonedOfInput(input: IntayInput): Temporal.ZonedDateTime | null {
   return input instanceof Intay ? zonedOf(input) : toZoned(input);
@@ -287,8 +335,8 @@ function map(
 }
 
 function getOf(self: Intay, field: Field): number {
-  const zdt = zonedOf(self);
-  return zdt === null ? Number.NaN : getField(zdt, field);
+  const plain = plainOf(self);
+  return plain === null ? Number.NaN : getField(plain, field);
 }
 
 function setOf(self: Intay, field: Field, value: number): Intay {
@@ -314,20 +362,31 @@ function addDuration(self: Intay, duration: Duration, sign: 1 | -1): Intay {
 /**
  * 相手と比べる（BHV-7）。前なら負、同じなら 0、後なら正。比べられないときは `NaN`。
  *
- * 単位を付けたときは、両方をその単位で `startOf` してから比べる。
+ * 単位を付けたときは、両方をその単位で `startOf` してから比べるのと同じ結果にする。
+ *
+ * - 単位なし: エポックミリ秒どうしを比べる
+ * - 日・月・年: 日付の整数どうしを比べる。2 つの日時が同じタイムゾーンにある前提（BHV-12）
+ * - ほか（週・時・分・秒）: 両方を `startOf` して、エポックミリ秒どうしを比べる
  */
 function compare(self: Intay, other: IntayInput, unit: OpUnitType | null | undefined): number {
   // 単位の名前は、不正な日時でも確かめる
   const normalized = unit == null ? "millisecond" : normalizeUnit(unit);
+  if (normalized === "millisecond") return msOf(self) - msOfInput(other);
+  const shift = KEY_SHIFTS[normalized];
+  if (shift !== undefined) {
+    // 日・月・年は、日付の整数どうしを比べる。その単位の最初の時点を作らずに済む
+    const keyA = keyOf(self);
+    const keyB = keyOfInput(other);
+    if (keyA === undefined || keyB === undefined) return Number.NaN;
+    // 表せる範囲の最初の年は、単位の最初の時点が範囲の外に出ることがある。下の手順に任せる
+    if (keyA >> 9 > FIRST_YEAR && keyB >> 9 > FIRST_YEAR) return (keyA >> shift) - (keyB >> shift);
+  }
   const a = zonedOf(self);
   const b = zonedOfInput(other);
   if (a === null || b === null) return Number.NaN;
   // 表せる範囲の端では、startOf が範囲の外に出ることがある
-  const order = orInvalid(() =>
-    Temporal.Instant.compare(
-      startOf(a, normalized).toInstant(),
-      startOf(b, normalized).toInstant(),
-    ),
+  const order = orInvalid(
+    () => startOf(a, normalized).epochMilliseconds - startOf(b, normalized).epochMilliseconds,
   );
   return order ?? Number.NaN;
 }
@@ -338,29 +397,75 @@ export class Intay {
    * ローカルのタイムゾーンの日時。精度はミリ秒。`null` は不正な日時（BHV-2）。
    *
    * `$ms` の控え。本物のインスタンスだけが持つ。メソッドは `zonedOf()` を通して読む（API-3）。
+   * `undefined` は、まだ作っていないことを表す。初めて要るときに作る（BHV-12）。
    */
-  readonly #zdt: Temporal.ZonedDateTime | null;
+  #zdt: Temporal.ZonedDateTime | null | undefined;
 
-  /** @internal 直接 new しない。`createIntay()` が返す関数を使う。 */
-  constructor(zdt: Temporal.ZonedDateTime | null, locale: LocaleName) {
-    this.#zdt = zdt;
+  /** `#zdt` の時計の日時。欄を初めて読むときに作る。 */
+  #plain: Temporal.PlainDateTime | undefined;
+
+  /** 日付の整数。初めて読むときに作る。 */
+  #key: number | undefined;
+
+  /** エポックミリ秒。不正な日時は `NaN`。`$ms` と同じ値で、外から書き換えられない。 */
+  readonly #ms: number;
+
+  /**
+   * @internal 直接 new しない。`createIntay()` が返す関数を使う。
+   *
+   * 数値（表せるエポックミリ秒か `NaN`）を渡すと、日時のオブジェクトは要るときまで作らない。
+   */
+  constructor(value: Temporal.ZonedDateTime | number | null, locale: LocaleName) {
+    if (typeof value === "number") {
+      this.#ms = value;
+      this.#zdt = Number.isNaN(value) ? null : undefined;
+    } else {
+      this.#ms = value === null ? Number.NaN : value.epochMilliseconds;
+      this.#zdt = value;
+    }
     const state = stateOf(this);
-    state.$ms = zdt === null ? Number.NaN : zdt.epochMilliseconds;
+    state.$ms = this.#ms;
     state.$L = locale;
   }
 
   static {
-    zonedOf = (instance) => (#zdt in instance ? instance.#zdt : restore(stateOf(instance).$ms));
+    zonedOf = (instance) => {
+      if (!(#zdt in instance)) return restore(stateOf(instance).$ms);
+      const zdt = instance.#zdt;
+      if (zdt !== undefined) return zdt;
+      return (instance.#zdt = fromEpochMilliseconds(instance.#ms, Temporal.Now.timeZoneId()));
+    };
+    msOf = (instance) =>
+      #zdt in instance
+        ? instance.#ms
+        : (restore(stateOf(instance).$ms)?.epochMilliseconds ?? Number.NaN);
+    copyOf = (instance, locale) =>
+      #zdt in instance && instance.#zdt === undefined
+        ? new Intay(instance.#ms, locale)
+        : new Intay(zonedOf(instance), locale);
+    plainOf = (instance) => {
+      if (!(#zdt in instance)) return restore(stateOf(instance).$ms)?.toPlainDateTime() ?? null;
+      if (instance.#plain !== undefined) return instance.#plain;
+      const zdt = zonedOf(instance);
+      if (zdt === null) return null;
+      return (instance.#plain = zdt.toPlainDateTime());
+    };
+    keyOf = (instance) => {
+      const plain = plainOf(instance);
+      if (plain === null) return undefined;
+      if (!(#zdt in instance)) return dateKey(plain);
+      return (instance.#key ??= dateKey(plain));
+    };
   }
 
   /** 正しい日時なら true。 */
   isValid(): boolean {
-    return zonedOf(this) !== null;
+    return !Number.isNaN(msOf(this));
   }
 
   /** エポックミリ秒。不正な日時なら `NaN`。 */
   valueOf(): number {
-    return zonedOf(this)?.epochMilliseconds ?? Number.NaN;
+    return msOf(this);
   }
 
   /** エポック秒（切り捨て）。不正な日時なら `NaN`。 */
@@ -375,14 +480,15 @@ export class Intay {
 
   /** UTC の ISO 8601（`2026-12-04T06:07:09.123Z`）。不正な日時なら `RangeError` を投げる。 */
   toISOString(): string {
-    const zdt = zonedOf(this);
-    if (zdt === null) throw new RangeError("intay: 不正な日時は ISO 8601 にできません");
-    return zdt.toInstant().toString({ smallestUnit: "millisecond" });
+    const ms = msOf(this);
+    if (Number.isNaN(ms)) throw new RangeError("intay: 不正な日時は ISO 8601 にできません");
+    // Date の出す形は、Temporal の Instant をミリ秒まで出した形と同じ
+    return new Date(ms).toISOString();
   }
 
   /** `toISOString()` と同じ。不正な日時なら `null`。 */
   toJSON(): string | null {
-    return zonedOf(this) === null ? null : this.toISOString();
+    return Number.isNaN(msOf(this)) ? null : this.toISOString();
   }
 
   /** 年。引数を渡すと、年を変えた新しいインスタンスを返す。 */
@@ -465,6 +571,12 @@ export class Intay {
     if (value instanceof Duration) return addDuration(this, value, 1);
     const normalized = unit === undefined ? "millisecond" : normalizeUnit(unit);
     const amount = Number(value);
+    if (isClockUnit(normalized)) {
+      // 時以下は、エポックミリ秒に足すだけ
+      const ms = msOf(this);
+      if (Number.isNaN(ms)) return this;
+      return new Intay(validMs(Math.trunc(ms + amount * MILLISECONDS[normalized])), localeOf(this));
+    }
     return map(this, (zdt) => (Number.isFinite(amount) ? add(zdt, amount, normalized) : null));
   }
 
@@ -542,11 +654,17 @@ export class Intay {
   diff(other?: IntayInput, unit?: OpUnitType | null, float?: boolean): number {
     // 単位の名前は、不正な日時でも確かめる
     const normalized = unit == null ? "millisecond" : normalizeUnit(unit);
-    const self = zonedOf(this);
-    const that = zonedOfInput(other);
-    if (self === null || that === null) return Number.NaN;
-    // 表せる範囲の端では、月を足した日時が範囲の外に出ることがある
-    const value = orInvalid(() => diff(self, that, normalized)) ?? Number.NaN;
+    let value: number;
+    if (isClockUnit(normalized)) {
+      // 時以下は、エポックミリ秒の差を割るだけ。不正な日時が絡むと NaN になる
+      value = (msOf(this) - msOfInput(other)) / MILLISECONDS[normalized];
+    } else {
+      const self = zonedOf(this);
+      const that = zonedOfInput(other);
+      if (self === null || that === null) return Number.NaN;
+      // 表せる範囲の端では、月を足した日時が範囲の外に出ることがある
+      value = orInvalid(() => diff(self, that, normalized)) ?? Number.NaN;
+    }
     const result = float ? value : Math.trunc(value);
     // -0 は返さない
     return result === 0 ? 0 : result;
@@ -558,9 +676,10 @@ export class Intay {
    */
   format(template?: string): string {
     const zdt = zonedOf(this);
-    if (zdt === null) return INVALID_DATE;
+    const plain = plainOf(this);
+    if (zdt === null || plain === null) return INVALID_DATE;
     // 空文字列も、省いたときと同じ書式にする
-    return format(zdt, template || DEFAULT_TEMPLATE, localeOf(this));
+    return format(zdt, template || DEFAULT_TEMPLATE, localeOf(this), plain);
   }
 
   /**
@@ -595,7 +714,7 @@ export class Intay {
 
   /** 同じ日時・同じロケールの別インスタンス。 */
   clone(): Intay {
-    return new Intay(zonedOf(this), localeOf(this));
+    return copyOf(this, localeOf(this));
   }
 
   /** このインスタンスのロケールを返す。 */
@@ -605,6 +724,6 @@ export class Intay {
   locale(name?: LocaleName): LocaleName | Intay {
     if (name === undefined) return localeOf(this);
     assertLocale(name);
-    return new Intay(zonedOf(this), name);
+    return copyOf(this, name);
   }
 }

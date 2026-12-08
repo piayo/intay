@@ -7,10 +7,10 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 ## 現在の状態（2026-12-08）
 
 - Phase 0（調査・要件）から Phase 7（追加機能）までは完了。Phase 8（置き換えの検証）も完了し、ユーザーの確認待ち
-  - Phase 8 で足したのは、バンドルサイズと性能の比較（`pnpm size`・`pnpm bench`）と、移行の skill の補足だけ。`src/` は変えていない
+  - Phase 8 で足したのは、バンドルサイズと性能の比較（`pnpm size`・`pnpm bench`）と、移行の skill の補足
 - 次の一手: Phase 9（リリース準備）の方針を提案し、合意を得てから始める
   - そのときに決めること: `package.json` の `engines`（Node.js 26 以上）を残すか。古い Node.js でビルドだけをする利用者は、設定によってはインストールできない
-- 性能の改善は未着手。基準（Day.js との比較の全件）と候補は [docs/performance.md](docs/performance.md) にある。いつ行うかは決めていない
+- 性能の改善（2026-12-08）: 調査と実験のうえ、勧める順の段 1・2 を `src/` に入れた（BHV-12）。結果・試した案・残りの段 3 は [docs/performance.md](docs/performance.md) にある。段 3（暦の計算を整数で行う）は、合意してから決める
 - 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの
 
 ## どこに何があるか
@@ -23,7 +23,7 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 | Day.js からの移行手順（AI 向けの skill） | [skills/migrate-from-dayjs/SKILL.md](skills/migrate-from-dayjs/SKILL.md) | する |
 | 目的・原則・フェーズ・作業ルール | [docs/plan.md](docs/plan.md) | しない |
 | 内部設計・モジュール構成・テスト構成 | [docs/architecture.md](docs/architecture.md) | しない |
-| 性能とサイズの記録（Day.js との比較の全件）・改善の候補 | [docs/performance.md](docs/performance.md) | しない |
+| 性能とサイズの記録（Day.js との比較の全件）・改善の調査 | [docs/performance.md](docs/performance.md) | しない |
 | 決定と理由 | [docs/decisions/](docs/decisions/) の `platform.md`（PLT-n）・`api.md`（API-n）・`behavior.md`（BHV-n） | しない |
 | 実装の状況（Day.js との突き合わせ） | `pnpm dev` で開くページ。事例は [example/cases.ts](example/cases.ts) | しない |
 
@@ -38,7 +38,7 @@ pnpm typecheck && pnpm lint && pnpm format:check
 pnpm check:docs     # 文書のリンク・アンカー・同梱の範囲を確かめる
 pnpm check:examples # 文書に載せた例の出力を確かめる（ビルドも行う）
 pnpm size           # バンドルサイズを測り、Day.js と比べる（ビルドも行う）
-pnpm bench          # 性能を測り、Day.js と比べる（ビルドも行う）。ブラウザでも測るときは pnpm bench node chromium firefox webkit
+pnpm bench          # 性能を測り、Day.js と比べる（ビルドも行う）。ブラウザでも測るときは pnpm bench node chromium firefox
 pnpm build          # dist/
 pnpm dev            # 確認ページ（example/）
 ```

@@ -1,6 +1,6 @@
 // 性能を測り、Day.js と比べる。先に pnpm build が要る（dist/ を読む）。
 //
-// 使い方: node scripts/bench.mjs [node] [chromium] [firefox] [webkit]（省くと node だけ）
+// 使い方: node scripts/bench.mjs [node] [chromium] [firefox]（省くと node だけ）
 //
 // - 事例と測り方は scripts/bench-cases.mjs。Intay・Day.js と一緒に 1 つのファイルにまとめ、どの環境でも同じコードを動かす
 // - Day.js は、Intay と同じ機能にしたもの（ja と、プラグイン 6 つ）
@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { bundle, DAYJS_SAME_FEATURES, INTAY, root } from "./bundle.mjs";
 
 const NAMES = ["Intay", "Day.js"];
-const BROWSERS = ["chromium", "firefox", "webkit"];
+const BROWSERS = ["chromium", "firefox"];
 
 const targets = process.argv.slice(2);
 if (targets.length === 0) targets.push("node");
@@ -54,7 +54,7 @@ async function runInBrowser(name) {
     );
     await page.goto("http://bench.invalid/");
     const rows = await page.evaluate(async () => (await import("/bench.js")).default());
-    const label = { chromium: "Chromium", firefox: "Firefox", webkit: "WebKit" }[name];
+    const label = { chromium: "Chromium", firefox: "Firefox" }[name];
     return { version: `${label} ${browser.version()}`, rows };
   } finally {
     await browser.close();

@@ -1,5 +1,5 @@
 import { createDuration, Duration, type DurationParts } from "./duration.js";
-import { toZoned } from "./input.js";
+import { epochOf, toZoned } from "./input.js";
 import { Intay, type IntayInput } from "./instance.js";
 import { assertLocale } from "./locale/index.js";
 import { parse } from "./parse.js";
@@ -49,6 +49,11 @@ export function createIntay(options: IntayOptions): IntayStatic {
     }
     // インスタンスは、日時もロケールもそのまま写す
     if (input instanceof Intay) return input.clone();
+    if (format == null) {
+      // 数値・Date・今の日時は、エポックミリ秒だけで作る（BHV-12）
+      const ms = epochOf(input);
+      if (ms !== undefined) return new Intay(ms, locale);
+    }
     const zdt = format == null ? toZoned(input) : parse(input, format, strict === true, locale);
     return new Intay(zdt, locale);
   };
