@@ -6,7 +6,7 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 
 ## 現在の状態（2026-12-08）
 
-- Phase 0（調査・要件）から Phase 8（置き換えの検証）までは完了。Phase 9（リリース準備）も完了し、ユーザーの確認待ち
+- Phase 0（調査・要件）から Phase 9（リリース準備）まで、すべて完了
   - Phase 9 で決めたこと: MIT・0.1.0・`engines` は書かない（PLT-2・PLT-4）、サプライチェーンへの備え（PLT-5）
   - npm には未公開。リポジトリも公開していない（`package.json` に `repository` はない）
 - 次の一手: 公開するかどうかは、ユーザーが決める。手順は [CONTRIBUTING.md](CONTRIBUTING.md)
