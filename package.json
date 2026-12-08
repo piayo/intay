@@ -1,6 +1,6 @@
 {
   "name": "@piayo/intay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A date library with the same interface as Day.js, built on Temporal and Intl",
   "keywords": [
     "date",
