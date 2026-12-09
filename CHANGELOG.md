@@ -4,6 +4,12 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
+## 0.3.0（未公開）
+
+- パッケージの名前を `@piayo/intay` から `intay` に変えた（PLT-6）。`@piayo/intay` は取り下げる
+  - 入れ替えるには、`npm uninstall @piayo/intay && npm install intay` を実行し、import の先を `"@piayo/intay"` から `"intay"` に変える
+- コードの変更はない
+
 ## 0.2.0（2026-12-09）
 
 - 名前付きの export `intay` を足した。`import { intay } from "@piayo/intay"` と書いて、そのまま使える。default export と同じ関数で、既定のロケールは `en`

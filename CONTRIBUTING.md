@@ -24,7 +24,7 @@ npm への公開は、取り消せない。順に行い、飛ばさない。
 ### 初回だけ
 
 1. npm のアカウントで、2 要素認証を有効にする
-2. `npm whoami` で、スコープ（`@piayo`）を持つアカウントでログインしていることを確かめる
+2. `npm whoami` で、パッケージ `intay` を持つアカウント（`piayo`）でログインしていることを確かめる
 3. 公開したあと、パッケージの設定の「Publishing access」を「Require two-factor authentication and disallow tokens」にする
 
 トークンは作らない。作ったとしても、リポジトリ・`.npmrc`・CI に置かない。
@@ -53,11 +53,11 @@ npm への公開は、取り消せない。順に行い、飛ばさない。
    pnpm check:pack --keep
    ```
 
-6. 公開する。作り直さず、5 の tarball をそのまま出す。先に `--dry-run` で、名前・版・ファイルの数を見る。スコープ付きの名前を誰でも入れられるようにする設定（`publishConfig.access`）は、`package.json` に書いてある
+6. 公開する。作り直さず、5 の tarball をそのまま出す。先に `--dry-run` で、名前・版・ファイルの数を見る
 
    ```sh
-   npm publish ./piayo-intay-<版>.tgz --dry-run
-   npm publish ./piayo-intay-<版>.tgz
+   npm publish ./intay-<版>.tgz --dry-run
+   npm publish ./intay-<版>.tgz
    ```
 
    公開が 404（`E404`）で失敗したら、ログインが切れている。`--dry-run` はログインしていなくても通る。`npm whoami` で確かめ、`npm login` をやり直してから、同じ tarball を出す（0.2.0 のときに起きた。2026-12-09）
@@ -65,17 +65,17 @@ npm への公開は、取り消せない。順に行い、飛ばさない。
 7. レジストリにあるものが、5 で確かめたものと同じことを確かめる。公開してから見えるようになるまで、数分かかることがある。0.1.0 のときは約 2 分で、その間は `npm view` が 404 を返し、npm のページには仮の版（`0.0.0-stage`）だけが出ていた（2026-12-08）
 
    ```sh
-   npm view @piayo/intay@<版> dist.integrity
+   npm view intay@<版> dist.integrity
    ```
 
 8. タグを打ち、tarball を消す
 
    ```sh
    git tag v<版>
-   rm piayo-intay-<版>.tgz
+   rm intay-<版>.tgz
    ```
 
 ### 問題のある版を出してしまったら
 
-- `npm deprecate @piayo/intay@<版> "<理由>"` で知らせ、直した版を出す
+- `npm deprecate intay@<版> "<理由>"` で知らせ、直した版を出す
 - 身に覚えのない版が出ていたら、npm のパスワードと 2 要素認証を作り直し、npm のサポートに連絡する

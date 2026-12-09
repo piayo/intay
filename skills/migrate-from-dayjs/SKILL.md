@@ -11,14 +11,14 @@ Intay は Day.js と同じ I/F を持つ。多くの呼び出しはそのまま�
 
 推測で書かない。必ず、インストールされている版に同梱された文書を読む。
 
-- `node_modules/@piayo/intay/docs/api.md`: 全 API。見出しや表に「未実装」とある API は、その版では使えない
-- `node_modules/@piayo/intay/docs/compatibility.md`: Day.js との I/F の違い、未決の挙動、範囲の外
+- `node_modules/intay/docs/api.md`: 全 API。見出しや表に「未実装」とある API は、その版では使えない
+- `node_modules/intay/docs/compatibility.md`: Day.js との I/F の違い、未決の挙動、範囲の外
 
 ## 手順
 
 ### 1. 前提を確かめる
 
-- `node_modules/@piayo/intay/package.json` があること。なければ、インストールしてよいかを利用者に聞く
+- `node_modules/intay/package.json` があること。なければ、インストールしてよいかを利用者に聞く
 - 実行環境に Temporal と `Intl.DurationFormat` があること
   - 対象のブラウザ（`browserslist` など）と Node.js の版（`engines` など）を確かめる
   - テストを動かす環境（Node.js、テスト用のブラウザ）も確かめる
@@ -68,7 +68,7 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 ふつうは、パッケージの関数をそのまま import する。モジュールは作らない。既定のロケールは `en` で、`locale(name)` で変えられる。どちらも Day.js と同じ。
 
 ```ts
-import dayjs from "@piayo/intay"; // import { intay } from "@piayo/intay" とも書ける
+import dayjs from "intay"; // import { intay } from "intay" とも書ける
 ```
 
 次のどちらかに当たるときだけ、Intay の関数を作るモジュールを 1 つ置く。
@@ -79,8 +79,8 @@ import dayjs from "@piayo/intay"; // import { intay } from "@piayo/intay" とも
 関数の名前は、呼び出し側が使っている名前に合わせる。そうすれば差分が import の行だけになる。
 
 ```ts
-import { createIntay } from "@piayo/intay";
-import type * as intay from "@piayo/intay";
+import { createIntay } from "intay";
+import type * as intay from "intay";
 
 // 既定のロケールを決める。作ったあとに dayjs.locale(name) で変えることもできる
 const dayjs = createIntay({ locale: "ja" });
@@ -109,16 +109,16 @@ export default dayjs;
 
 | Day.js | Intay |
 |---|---|
-| `import dayjs from "dayjs"` | 手順 4 で決めた先から import する（`"@piayo/intay"` か、作ったモジュール） |
+| `import dayjs from "dayjs"` | 手順 4 で決めた先から import する（`"intay"` か、作ったモジュール） |
 | `import x from "dayjs/plugin/..."` と `dayjs.extend(x)` | 消す。`customParseFormat`・`isBetween`・`isSameOrAfter`・`isSameOrBefore`・`relativeTime`・`duration` は本体に入っている |
 | `import "dayjs/locale/ja"` | 消す。`ja` と `en` は最初から入っている |
 | `dayjs.locale("ja")`（設定・実行中の切り替え）と `dayjs.locale()`（取得） | そのまま |
 | `dayjs.locale(name, object)`（ロケールの登録・上書き） | 使えない。手順 3 の「移行できない」として扱う |
 | `dayjs.duration(...)` | そのまま |
 
-- `package.json` の依存に `@piayo/intay` を足す
+- `package.json` の依存に `intay` を足す
 - `dayjs` を `peerDependencies` に置いているライブラリなら、その扱いを利用者に確かめる。利用者側のプロジェクトにも影響する
-  - アプリが `dayjs.locale(name)` で決めたロケールにライブラリが従う作りなら、移行後も、アプリとライブラリが同じ `@piayo/intay` の実体を import する必要がある（`peerDependencies` に置く）
+  - アプリが `dayjs.locale(name)` で決めたロケールにライブラリが従う作りなら、移行後も、アプリとライブラリが同じ `intay` の実体を import する必要がある（`peerDependencies` に置く）
 - バンドラーの設定（`external`・`globals`・事前バンドルの一覧など）に `dayjs` があれば、合わせて直す
 
 ### 6. 確かめる

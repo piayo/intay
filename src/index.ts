@@ -15,7 +15,7 @@ export type { IntayOptions, LocaleName, OpUnitType, Unit, UnitType } from "./typ
  * `intay.Intay` の形で型も使える（API-2）。
  *
  * ```ts
- * import { intay } from "@piayo/intay";
+ * import { intay } from "intay";
  * intay().format("YYYY-MM-DD");
  * ```
  */
