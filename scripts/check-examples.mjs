@@ -2,7 +2,7 @@
 //
 // 対象は、ts のコードブロックの中の `intay...; // 期待する値` の形の行。
 // 期待する値がリテラル（文字列・数値・真偽値・null・NaN）のときだけ比べる。
-// 例は、タイムゾーン Asia/Tokyo・ロケール ja で書いてある。"intay" から import している例だけは、
+// 例は、タイムゾーン Asia/Tokyo・ロケール ja で書いてある。"@piayo/intay" から import している例だけは、
 // その行から始まるものとして、ロケール en から順に動かす。
 process.env.TZ = "Asia/Tokyo";
 
@@ -25,9 +25,9 @@ const problems = [];
 for (const file of FILES) {
   const text = readFileSync(join(root, file), "utf8");
   for (const [, block] of text.matchAll(/```ts\n([\s\S]*?)```/g)) {
-    // "intay" から import している例は、既定のロケールが en の新しい関数で確かめる。
+    // "@piayo/intay" から import している例は、既定のロケールが en の新しい関数で確かめる。
     // 例の中の `intay.locale("ja")` は、その後の行に効く。ほかの例は ja
-    const imported = /import (?:intay|\{ intay \}) from "intay"/.test(block);
+    const imported = /import (?:intay|\{ intay \}) from "@piayo\/intay"/.test(block);
     const intay = imported ? createIntay({ locale: "en" }) : ja;
     for (const line of block.split("\n")) {
       // 期待する値を書いていない `intay.locale("ja");` も動かす。その後の行に効く

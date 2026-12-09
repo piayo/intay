@@ -11,9 +11,8 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
   - npm に 0.1.0・0.1.1（2026-12-08）と 0.2.0（2026-12-09）を公開した。タグは `v0.1.0`・`v0.1.1`・`v0.2.0`。リポジトリは公開（<https://github.com/piayo/intay>）
   - 0.1.1 と 0.1.0 の違いは、`package.json` にリポジトリの URL を足したことだけ
   - 0.2.0 で、名前付きの export `intay` を足し（API-2）、`intay.locale("ja")` で既定のロケールを変えられるようにした（API-4）。利用者向けの文書は「import してすぐ使い、ロケールは 1 行で決める」形に直した
-- 0.3.0 で、パッケージの名前を `intay` に変える（PLT-6）。リポジトリの変更は済み。未公開。公開したあと `@piayo/intay` を npm から取り下げる
-- 次の一手: 0.3.0 の公開と `@piayo/intay` の取り下げ（ユーザーが行う）。次の版を出すときの手順は [CONTRIBUTING.md](CONTRIBUTING.md)
-  - パッケージの名前は `intay`（PLT-6。0.2.0 までは `@piayo/intay`）。import も `"intay"` と書く
+- 次の一手: 決まっていない。次の版を出すときの手順は [CONTRIBUTING.md](CONTRIBUTING.md)
+  - パッケージの名前は `@piayo/intay`（PLT-4）。import も `"@piayo/intay"` と書く
 - 性能の改善（2026-12-08）: 調査と実験のうえ、段 1〜4 を `src/` に入れた（BHV-12・BHV-13）。測った 3 つの環境で、Day.js の 3 倍を超える操作はなくなった。🟡 が 1 件残る（`Z` で終わる文字列からの生成。Node.js と Chromium で 1.4〜1.5 倍）。結果・試した案・次の候補は [docs/performance.md](docs/performance.md) にある
 - 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの
 

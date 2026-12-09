@@ -19,7 +19,7 @@
   - Day.js の I/F との違いは、`extend()` がないこと。ロケールのグローバル設定は、API-4 で使えるようにした
 
 ```ts
-import { createIntay } from "intay";
+import { createIntay } from "@piayo/intay";
 
 export const intay = createIntay({ locale: "ja" });
 
@@ -46,8 +46,8 @@ intay.locale();                                  // "ja"
   - TypeScript 7.0 で、型定義の出力まで含めて動くことを確かめた（`test/types/namespace.ts`）
 
 ```ts
-import { createIntay } from "intay";
-import type * as types from "intay";
+import { createIntay } from "@piayo/intay";
+import type * as types from "@piayo/intay";
 
 const intay = createIntay({ locale: "ja" });
 declare namespace intay {
@@ -92,7 +92,7 @@ export default intay;
   - 既定のロケールは、関数ごとに持つ。`createIntay()` で作った関数どうしは共有しない
   - パッケージの `intay`（default export と同じ関数）の既定は、それを import するすべての場所で共有する。モジュール単位の状態は、これ 1 つ
   - 対応していない名前は `TypeError`。2 番目の引数（ロケールの登録・上書き）は受けず、`TypeError`
-  - ロケールごとの入口（`intay/ja` のような import の先）は置かない
+  - ロケールごとの入口（`@piayo/intay/ja` のような import の先）は置かない
 - 理由:
   - 文書と移行の手順を、Day.js と同じ並びにできる。import してすぐ使い、ロケールは 1 行で決める
   - 言語を実行中に決めるアプリでは、import の先でロケールを選べない。import の行に変数は書けない
@@ -104,7 +104,7 @@ export default intay;
   - 名前を渡した `locale(name)` は、0.1.x では型エラーで、実行すると何も変えずに今の名前を返していた
 
 ```ts
-import { intay } from "intay";
+import { intay } from "@piayo/intay";
 
 const before = intay("2026-12-04");
 intay.locale("ja");                 // "ja"

@@ -18,7 +18,7 @@ Temporal と `Intl.DurationFormat` がある環境で動く。ポリフィルは
 ## インストール
 
 ```sh
-npm install intay
+npm install @piayo/intay
 ```
 
 ## 使い方
@@ -26,7 +26,7 @@ npm install intay
 import して、そのまま使う。
 
 ```ts
-import { intay } from "intay";
+import { intay } from "@piayo/intay";
 
 intay("2026-12-04").add(1, "month").startOf("month").format("YYYY-MM-DD"); // "2027-01-01"
 intay("2026-12-04 10:00").isSame("2026-12-04 23:00", "day");              // true
@@ -43,7 +43,7 @@ intay.duration(90, "minutes").asHours();                                  // 1.5
 曜日・月の名前と相対時間の言葉は、既定では英語（`en`）。アプリの最初に `intay.locale("ja")` を 1 度呼ぶと、その後に作る日時が日本語になる。
 
 ```ts
-import { intay } from "intay";
+import { intay } from "@piayo/intay";
 
 intay.locale("ja");
 
@@ -68,11 +68,11 @@ dayjs.extend(relativeTime);
 dayjs.locale("ja");
 
 // 後
-import dayjs from "intay";
+import dayjs from "@piayo/intay";
 dayjs.locale("ja");
 ```
 
-- import の行: `"dayjs"` を `"intay"` に変える
+- import の行: `"dayjs"` を `"@piayo/intay"` に変える
 - ロケールの import（`dayjs/locale/ja`）: 消す。`ja` と `en` は最初から入っている。`dayjs.locale("ja")` はそのまま
 - プラグインの import と `extend()`: 消す。必要な機能は最初から入っている
 - 型の `dayjs.Dayjs`: `dayjs.Intay` に書き換える
@@ -87,10 +87,10 @@ Claude Code で使うときは、skill へのシンボリックリンクをプ�
 
 ```sh
 mkdir -p .claude/skills
-ln -s ../../node_modules/intay/skills/migrate-from-dayjs .claude/skills/migrate-from-dayjs
+ln -s ../../node_modules/@piayo/intay/skills/migrate-from-dayjs .claude/skills/migrate-from-dayjs
 ```
 
-そのうえで「Day.js を Intay に移行して」と頼む。ほかの AI ツールでは、`node_modules/intay/skills/migrate-from-dayjs/SKILL.md` を読ませる。
+そのうえで「Day.js を Intay に移行して」と頼む。ほかの AI ツールでは、`node_modules/@piayo/intay/skills/migrate-from-dayjs/SKILL.md` を読ませる。
 
 ## 安全のために
 

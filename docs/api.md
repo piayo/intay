@@ -40,19 +40,19 @@ Intay の全 API。Day.js と同じ I/F で、互換の範囲では同じ入力�
 import して、そのまま使う。
 
 ```ts
-import { intay } from "intay";
+import { intay } from "@piayo/intay";
 
 intay("2026-12-04").format("ddd, MMM D"); // "Fri, Dec 4"
 ```
 
-default export も同じ関数。`import intay from "intay"` とも書ける。
+default export も同じ関数。`import intay from "@piayo/intay"` とも書ける。
 
 ### `intay.locale(name)`
 
 既定のロケールは `en`。日本語にするには、アプリの最初に 1 度呼ぶ。詳しくは [§13](#13-ロケール)。
 
 ```ts
-import { intay } from "intay";
+import { intay } from "@piayo/intay";
 
 intay.locale("ja");
 
@@ -605,7 +605,7 @@ intay("2026-12-04").locale("en").format("dddd, MMMM D");  // "Friday, December 4
 ```
 
 ```ts
-import { intay } from "intay";
+import { intay } from "@piayo/intay";
 
 const before = intay("2026-12-04");
 intay.locale("ja");                  // "ja"
@@ -618,7 +618,7 @@ before.format("dddd");               // "Friday"（先に作ったものは変�
 既定のロケールを決めた、別の関数を作る。既定のロケールは関数ごとに持ち、関数どうしでは共有しない。`intay` は、`createIntay({ locale: "en" })` で作った関数に当たる。
 
 ```ts
-import { createIntay } from "intay";
+import { createIntay } from "@piayo/intay";
 
 const ja = createIntay({ locale: "ja" }); // locale: "ja" | "en"
 const en = createIntay({ locale: "en" });
@@ -689,16 +689,16 @@ en("2026-12-04").format("dddd"); // "Friday"
 `intay` は、型の名前空間 `Intay` と `OpUnitType` も持つ。
 
 ```ts
-import { intay } from "intay";
+import { intay } from "@piayo/intay";
 
 const d: intay.Intay = intay();
 ```
 
-`createIntay()`（[§13.1](#131-createintayoptions)）で作った関数でも `<関数名>.<型名>` の形で型を使いたいときは、型だけの名前空間を重ねる。重ねなくても、`import type { Intay } from "intay"` で同じ型を使える。
+`createIntay()`（[§13.1](#131-createintayoptions)）で作った関数でも `<関数名>.<型名>` の形で型を使いたいときは、型だけの名前空間を重ねる。重ねなくても、`import type { Intay } from "@piayo/intay"` で同じ型を使える。
 
 ```ts
-import { createIntay } from "intay";
-import type * as types from "intay";
+import { createIntay } from "@piayo/intay";
+import type * as types from "@piayo/intay";
 
 const intay = createIntay({ locale: "ja" });
 declare namespace intay {
