@@ -35,7 +35,7 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
 
 ## コマンド
 
-Node.js 26 で実行する（`nvm use`）。
+Node.js 26 で実行する（`nvm use`）。`main` への push とプルリクエストでは、GitHub Actions が `size`・`bench` を除くチェックを回す（[PLT-7](docs/decisions/platform.md#plt-7-ci)）。
 
 ```sh
 pnpm install --frozen-lockfile   # 依存は、ロックファイルどおりに入れる（PLT-5）

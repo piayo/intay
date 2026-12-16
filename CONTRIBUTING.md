@@ -31,7 +31,7 @@ npm への公開は、取り消せない。順に行い、飛ばさない。
 
 ### 毎回
 
-1. `main` で、作業ツリーに変更がないことを確かめる（`git status`）
+1. `main` で、作業ツリーに変更がないことを確かめる（`git status`）。GitHub で、`main` の最新のコミットの CI が通っていることも確かめる（`gh run list --branch main --limit 1`）
 2. `package.json` の `version` を上げ、[CHANGELOG.md](CHANGELOG.md) の節に公開日を書いて、コミットする
 3. 依存をロックファイルどおりに入れ直す
 

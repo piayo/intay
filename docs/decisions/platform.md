@@ -109,3 +109,24 @@
 - 廃止した理由:
   - npm が `intay` の公開を拒否した（403。既存の `intl` と似すぎているという判定）。似た名前のなりすましを防ぐための判定で、公開してみるまで分からない
   - 拒否されたのは取り下げの前だったので、`@piayo/intay` には影響がない。0.3.0 は出していない
+
+## PLT-7 CI
+
+- 状態: 採用（2026-12-16）
+- 決定:
+  - GitHub Actions で、`main` への push とプルリクエストのときにチェックを回す（`.github/workflows/ci.yml`）
+  - GitHub が用意する Ubuntu のランナーで動かす。自前のランナーは使わない
+  - ジョブは 2 つ
+    - `check`: `typecheck`・`lint`・`format:check`・`test`・`check:docs`・`check:examples`・`check:pack`
+    - `browser`: Playwright のブラウザを入れて `test:browser`
+  - Node.js の版は `.nvmrc`、pnpm の版は `package.json` の `packageManager` から読む。依存は `pnpm install --frozen-lockfile` で入れる
+  - Action は、タグではなくコミットの SHA で固定する。コメントにタグを書く
+  - 権限は `contents: read` だけ。シークレットは使わない。`pull_request_target` は使わない。checkout は認証情報を残さない（`persist-credentials: false`）
+  - `size` と `bench` は回さない。npm への公開も CI からは行わない（PLT-5）
+- 理由:
+  - リポジトリは公開している。自前のランナーにすると、外部のプルリクエストのコードが手元の機械で動く
+  - タグは付け替えられる。SHA で固定すれば、確かめた版から変わらない（PLT-5 と同じ考え）
+  - 共有のランナーでは計測の数字がぶれる
+- 影響:
+  - Action を上げるときは、新しい版の SHA を調べて書き換える。開発用の依存と同じく、公開から 7 日たった版にする
+  - 実機の Safari は、CI でも回していない（PLT-1）
