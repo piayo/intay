@@ -308,6 +308,7 @@ describe("Day.js と同じ結果", () => {
   /** 1 つの点に組み合わせる相手の数。 */
   const PARTNERS = 6;
 
+  // 5 万件を超えて比べる。CI のランナーでは既定の上限の 5 秒を超える（手元で約 1.3 秒、CI で 5〜8 秒）
   test("月末と夏時間の境を含む日時の組", () => {
     let seed = 11;
     const random = (): number => {
@@ -335,7 +336,7 @@ describe("Day.js と同じ結果", () => {
       }
     });
     expect(compared).toBeGreaterThan(50_000);
-  });
+  }, 30_000);
 });
 
 describe("diff: 夏時間（America/New_York）", () => {
