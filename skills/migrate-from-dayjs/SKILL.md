@@ -19,7 +19,7 @@ Intay は Day.js と同じ I/F を持つ。多くの呼び出しはそのまま�
 ### 1. 前提を確かめる
 
 - `node_modules/@piayo/intay/package.json` があること。なければ、インストールしてよいかを利用者に聞く
-- 実行環境に Temporal と `Intl.DurationFormat` があること
+- 実行環境に `Temporal` と `Intl.DurationFormat` があること
   - 対象のブラウザ（`browserslist` など）と Node.js の版（`engines` など）を確かめる
   - テストを動かす環境（Node.js、テスト用のブラウザ）も確かめる
   - ブラウザだけで動かす場合、インストールとビルドに使う Node.js の版は問わない。Intay は `engines` を書いていない

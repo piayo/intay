@@ -4,14 +4,16 @@ Day.js と同じ I/F を持つ日時ライブラリ。日時の計算は Tempora
 
 ## 動作環境
 
-Temporal と `Intl.DurationFormat` がある環境で動く。ポリフィルは同梱していない。
+`Temporal` と `Intl.DurationFormat` がある環境で動く。ポリフィルは同梱していない。
 
-| 環境 | 対応（2026-12-03 時点） |
+| 環境 | 対応（2026-12-16 時点） |
 |---|---|
 | Chrome | 144 以降 |
 | Firefox | 139 以降 |
 | Node.js | 26 以降 |
-| Safari | 正式版は未対応。対応する予定がある |
+| Safari | 27.3 以降 |
+
+これより古い版では動かない。iOS・iPadOS では、ほかのブラウザも Safari と同じエンジンで動くので、OS が 27.3 以降である必要がある。
 
 ブラウザ向けにビルドするだけなら、ビルドに使う Node.js の版は問わない。
 
@@ -34,7 +36,7 @@ intay("2026-12-04").format("dddd, MMMM D");                               // "Fr
 intay.duration(90, "minutes").asHours();                                  // 1.5
 ```
 
-インスタンスは不変（ immutable ）。どの操作も新しいインスタンスを返し、元は変えない。
+インスタンスは不変（immutable）。どの操作も新しいインスタンスを返し、元は変えない。
 
 全 API は [docs/api.md](docs/api.md)。
 
