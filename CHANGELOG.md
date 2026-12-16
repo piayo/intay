@@ -4,6 +4,12 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
+## 0.2.1（2026-12-16）
+
+- 動作環境に Safari 27.3 以降を足した。Safari 27.3（2026-12-14 公開）で Temporal が使えるようになった
+  - iOS・iPadOS では、ほかのブラウザも Safari と同じエンジンで動くので、OS が 27.3 以降である必要がある
+- コードは変えていない
+
 ## 0.2.0（2026-12-09）
 
 - 名前付きの export `intay` を足した。`import { intay } from "@piayo/intay"` と書いて、そのまま使える。default export と同じ関数で、既定のロケールは `en`
