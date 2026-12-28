@@ -59,6 +59,26 @@ intay.locale("ja");
 intay("2026-12-04").format("M月D日(dd)"); // "12月4日(金)"
 ```
 
+### ライブラリに組み込むとき
+
+`Temporal` がない環境では、日時を作るとエラーになる。`import` と `createIntay()` では、エラーにならない。
+
+- **モジュールの直下で日時を作らない。** 読み込んだだけでエラーになり、日付を使わない画面も止まる。関数の中で、使うときに作る
+- 対応していない環境で日付の部品だけを止めたいときは、作る前に確かめる
+- 関数は `createIntay()` で作る。アプリの `intay.locale(name)` に左右されない（[§13.1](#131-createintayoptions)）
+
+```ts
+import { createIntay } from "@piayo/intay";
+
+const intay = createIntay({ locale: "ja" }); // 直下に置いてよい
+
+// const today = intay(); は、直下に置かない
+export const today = () => intay().startOf("day");
+
+/** 日付の部品を使えるか。 */
+export const isSupported = "Temporal" in globalThis;
+```
+
 ## 3. 生成
 
 `intay(input?)` でインスタンスを作る。精度はミリ秒。

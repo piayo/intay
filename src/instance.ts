@@ -13,7 +13,7 @@ import { addendsOf, Duration } from "./duration.js";
 import { DEFAULT_TEMPLATE, format, INVALID_DATE, offsetMinutesOf } from "./format.js";
 import { fromEpochMilliseconds, orInvalid, toValue, toZoned, validMs } from "./input.js";
 import { assertLocale, type Locales } from "./locale/index.js";
-import { relativeTime } from "./relative.js";
+import { relativeTime, type RelativeUnit } from "./relative.js";
 import type { LocaleName, OpUnitType, UnitType } from "./types.js";
 import { MILLISECONDS, normalizeUnit, type NormalizedUnit } from "./units.js";
 
@@ -241,16 +241,35 @@ function diff(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime, unit: Normal
   }
 }
 
-/** `from` から見た `to` を、`speaker` のロケールで言い表す（BHV-9）。どちらかが不正なら `Invalid Date`。 */
+/** 比べる相手をインスタンスにする。今の日時は、ここで 1 度だけ読む。 */
+const instanceOf = (input: IntayInput): Intay<string> =>
+  input instanceof Intay ? input : new Intay(toValue(input), "en");
+
+/** 正しい日時の、時計の時刻をエポックミリ秒と同じ物差しで数えた値。整数で計算できれば、それを使う。 */
+const wallOf = (instance: Intay<string>): number =>
+  civilOf(instance)?.local ?? wallMilliseconds(zonedOf(instance) as Temporal.ZonedDateTime);
+
+/**
+ * `from` から見た `to` を、`speaker` のロケールで言い表す（BHV-9）。どちらかが不正なら `Invalid Date`。
+ *
+ * 日時のオブジェクトは、月と年で数えるときにだけ作る（BHV-12）。数え方は `diff()` と同じ。
+ */
 function relative(
-  from: Temporal.ZonedDateTime | null,
-  to: Temporal.ZonedDateTime | null,
+  from: Intay<string>,
+  to: Intay<string>,
   withoutSuffix: boolean | undefined,
   speaker: Intay<string>,
 ): string {
-  if (from === null || to === null) return INVALID_DATE;
-  // 表せる範囲の端では、月の差を数えられないことがある
-  const diffIn = (unit: NormalizedUnit) => orInvalid(() => diff(to, from, unit)) ?? Number.NaN;
+  const elapsed = msOf(to) - msOf(from);
+  if (Number.isNaN(elapsed)) return INVALID_DATE;
+  const diffIn = (unit: RelativeUnit): number => {
+    if (isClockUnit(unit)) return elapsed / MILLISECONDS[unit];
+    if (unit === "day") return (wallOf(to) - wallOf(from)) / 86_400_000;
+    const a = zonedOf(to) as Temporal.ZonedDateTime;
+    const b = zonedOf(from) as Temporal.ZonedDateTime;
+    // 表せる範囲の端では、月の差を数えられないことがある
+    return orInvalid(() => diff(a, b, unit)) ?? Number.NaN;
+  };
   return (
     relativeTime(diffIn, Boolean(withoutSuffix), localeOf(speaker), localesOf(speaker)) ??
     INVALID_DATE
@@ -851,12 +870,12 @@ export class Intay<L extends string = never> {
    * 不正な日時が絡むと `Invalid Date`。
    */
   from(other?: IntayInput, withoutSuffix?: boolean): string {
-    return relative(zonedOfInput(other), zonedOf(this), withoutSuffix, this);
+    return relative(instanceOf(other), this, withoutSuffix, this);
   }
 
   /** この日時から見た相手を言い表す。`from` の逆向き。 */
   to(other?: IntayInput, withoutSuffix?: boolean): string {
-    return relative(zonedOf(this), zonedOfInput(other), withoutSuffix, this);
+    return relative(this, instanceOf(other), withoutSuffix, this);
   }
 
   /** 現在時刻から見たこの日時を言い表す。`from()` と同じ。 */

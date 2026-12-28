@@ -123,6 +123,26 @@ describe("from", () => {
     expect(base.from(base.clone())).toBe("数秒前");
   });
 
+  test("日時を作ってすぐでも、欄を読んだあとでも、写しでも同じ", () => {
+    for (const ms of [20 * SECOND, 5 * MINUTE, 3 * HOUR, 3 * DAY, 60 * DAY, 800 * DAY]) {
+      const make = (time: number) => ja(time);
+      const read = (time: number) => {
+        const d = ja(time);
+        d.daysInMonth();
+        return d;
+      };
+      const copy = (time: number) =>
+        Object.assign(Object.create(Object.getPrototypeOf(base)) as typeof base, ja(time));
+      const expected = read(base.valueOf() + ms).from(read(base.valueOf()));
+      for (const self of [make, copy]) {
+        for (const other of [make, read, copy]) {
+          expect(self(base.valueOf() + ms).from(other(base.valueOf()))).toBe(expected);
+          expect(other(base.valueOf()).to(self(base.valueOf() + ms))).toBe(expected);
+        }
+      }
+    }
+  });
+
   test("自分のロケールで言い表す。相手のロケールは見ない", () => {
     const later = base.add(3, "day");
     expect(base.from(later.locale("en"))).toBe("3日前");
