@@ -5,7 +5,7 @@
  * - 戻り値はプリミティブにする（文字列・数値・真偽値）。インスタンスを返すと比べられない
  * - 現在時刻に依存する値は、どちらの実装でも同じ結果になる形（真偽値など）にする
  */
-import type { Lib } from "./reference.js";
+import { dayjs, type Lib } from "./reference.js";
 
 export interface Case {
   /** 実行する式。表示にはこの関数のソースを使う。 */
@@ -71,6 +71,7 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(1764824829123).format("YYYY-MM-DD HH:mm:ss.SSS")),
       c((d) => d(d("2026-12-04")).format("YYYY-MM-DD")),
       c((d) => d(d(null)).isValid()),
+      c((d) => d(dayjs("2026-12-04")).format("YYYY-MM-DD"), "Day.js のインスタンス"),
       c((d) => d(Number.NaN).isValid()),
       c((d) => d(1.5).valueOf(), "小数のミリ秒は切り捨て"),
     ],

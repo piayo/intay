@@ -186,6 +186,57 @@ describe("インスタンス", () => {
   });
 });
 
+describe("toDate() を持つオブジェクト（BHV-14）", () => {
+  const MS = 1764824829123;
+
+  test("その時点の日時にする。ロケールは関数の既定", () => {
+    const ja = createIntay({ locale: "ja" });
+    for (const input of [dayjs(MS), dayjs(MS).locale("ja"), { toDate: () => new Date(MS) }]) {
+      expect(intay(input).valueOf()).toBe(MS);
+      expect(intay(input).locale()).toBe("en");
+      expect(ja(input).locale()).toBe("ja");
+    }
+  });
+
+  test("元の日時を変えても、作ったインスタンスは変わらない", () => {
+    const source = new Date(MS);
+    const d = intay({ toDate: () => source });
+    source.setTime(0);
+    expect(d.valueOf()).toBe(MS);
+  });
+
+  test("不正な日時は、不正な日時になる", () => {
+    expect(intay(dayjs(null)).isValid()).toBe(false);
+    expect(intay({ toDate: () => new Date(Number.NaN) }).isValid()).toBe(false);
+  });
+
+  test("toDate が関数でない、または Date を返さなければ、不正な日時", () => {
+    for (const input of [{ toDate: MS }, { toDate: () => MS }, { toDate: () => null }]) {
+      expect(loose(input).isValid()).toBe(false);
+    }
+  });
+
+  test("書式を付けたときは、Date と同じく不正な日時", () => {
+    expect(intay(dayjs(MS), "YYYY-MM-DD").isValid()).toBe(false);
+  });
+
+  test("比較・差分・相対時間の相手にも渡せる", () => {
+    const d = intay("2026-12-04 12:00");
+    const same = dayjs("2026-12-04 12:00");
+    const next = dayjs("2026-12-05 12:00");
+    expect(d.isSame(same)).toBe(true);
+    expect(d.isSame(same, "day")).toBe(true);
+    expect(d.isSame(same, "hour")).toBe(true);
+    expect(d.isBefore(next)).toBe(true);
+    expect(d.isBefore(next, "day")).toBe(true);
+    expect(d.isSameOrAfter(next, "day")).toBe(false);
+    expect(d.isBetween(same, next, "day", "[]")).toBe(true);
+    expect(d.diff(next, "day")).toBe(-1);
+    expect(d.diff(next, "month", true)).toBeCloseTo(-1 / 31);
+    expect(d.from(next)).toBe("a day ago");
+  });
+});
+
 describe("型にない入力", () => {
   test("配列・オブジェクト・真偽値などは不正な日時", () => {
     for (const input of [[], [2026, 11, 4], {}, true, false, 1n, Symbol("x"), () => 0]) {
