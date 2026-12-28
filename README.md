@@ -23,6 +23,16 @@ Day.js と同じ I/F を持つ日時ライブラリ。日時の計算は Tempora
 npm install @piayo/intay
 ```
 
+### TypeScript の設定
+
+型定義が `Temporal` の型を参照する。`Cannot find namespace 'Temporal'` と出たら、`tsconfig.json` の `lib` に `ESNext.Temporal` を足す（TypeScript 6 以降）。
+
+```json
+{ "compilerOptions": { "lib": ["ES2025", "DOM", "DOM.Iterable", "ESNext.Temporal"] } }
+```
+
+`target` が `ESNext` で `lib` を書いていないときと、`skipLibCheck` が `true` のときは要らない。TypeScript 5.9 以前では、`skipLibCheck` を `true` にする。
+
 ## 使い方
 
 import して、そのまま使う。

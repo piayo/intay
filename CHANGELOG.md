@@ -4,6 +4,11 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
+## 未公開
+
+- README に、TypeScript の設定（`lib` の `ESNext.Temporal`）の説明を足した
+- コードは変えていない
+
 ## 0.3.0（2026-12-28）
 
 - `toDate()` が `Date` を返すオブジェクトを、生成・比較・`diff`・相対時間の入力に受けるようにした。Day.js のインスタンスなどを、そのまま渡せる（[docs/api.md §3](docs/api.md#3-生成)）
