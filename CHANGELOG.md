@@ -6,8 +6,12 @@
 
 ## 未公開
 
-- README に、TypeScript の設定（`lib` の `ESNext.Temporal`）の説明を足した
-- コードは変えていない
+- `ja` と `en` のほかのロケールを、`createIntay()` の `locales` で足せるようにした（[docs/api.md §13.2](docs/api.md#132-ロケールを足す)）
+  - 型 `LocaleRules`・`RelativeTimeRules`・`RelativeTimeText`・`RelativeTimeKey` を足した
+  - 型 `Intay`・`Duration`・`IntayStatic`・`IntayOptions` は、足したロケールの名前を型引数に取る。省けば、これまでと同じ
+- `Temporal` がない環境で日時を作ると、必要な環境を書いたエラーを投げるようにした。これまでは `Temporal is not defined`（`ReferenceError`）だった。`import` と `createIntay()` では投げない
+- 型定義から `Temporal` の型を外した。`skipLibCheck` を付けていない利用側でも、`lib` に `ESNext.Temporal` を足さなくてよい。README に、TypeScript の設定の説明を足した
+- `"ja-JP"` のような地域付きの言語タグから、ロケールの名前を選ぶ例を足した（[docs/api.md §13](docs/api.md#13-ロケール)）
 
 ## 0.3.0（2026-12-28）
 

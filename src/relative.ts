@@ -3,20 +3,18 @@
  *
  * 差を小さい単位から順に数え、四捨五入した数が決まった範囲に入った単位で言い表す。
  */
-import { relativeTimeOf, type RelativeTime } from "./locale/index.js";
-import type { LocaleName } from "./types.js";
+import { relativeTimeOf, type Locales } from "./locale/index.js";
+import type { RelativeTimeKey } from "./types.js";
 
 /** 差を数える単位。 */
 export type RelativeUnit = "second" | "minute" | "hour" | "day" | "month" | "year";
 
-type Key = Exclude<keyof RelativeTime, "future" | "past">;
-
 interface Step {
   readonly unit: RelativeUnit;
   /** 数が 1 以下のときの言い表し（`1分`）。 */
-  readonly one: Key;
+  readonly one: RelativeTimeKey;
   /** 数が 2 以上のときの言い表し（`%d分`）。 */
-  readonly many: Key;
+  readonly many: RelativeTimeKey;
   /** この数までなら、この単位で言い表す。 */
   readonly max: number;
   /** `max` を超えても、この数までなら、次の単位の 1 つぶん（`1時間`）で言い表す。 */
@@ -41,10 +39,11 @@ const STEPS: readonly Step[] = [
  */
 export function relativeTime(
   diffIn: (unit: RelativeUnit) => number,
-  locale: LocaleName,
   withoutSuffix: boolean,
+  locale: string,
+  locales?: Locales,
 ): string | null {
-  const table = relativeTimeOf(locale);
+  const table = relativeTimeOf(locale, locales);
   let text = "";
   let future = false;
   for (const [index, step] of STEPS.entries()) {
@@ -54,10 +53,15 @@ export function relativeTime(
     if (count > step.nextMax) continue;
     const key =
       count > step.max ? (STEPS[index + 1] ?? step).one : count <= 1 ? step.one : step.many;
-    text = table[key].replace("%d", String(count));
+    const entry = table[key];
     future = value > 0;
+    text =
+      typeof entry === "string"
+        ? entry.replace("%d", String(count))
+        : entry(key.length === 1 && key !== "s" ? 1 : count, withoutSuffix, key, future);
     break;
   }
   if (withoutSuffix) return text;
-  return (future ? table.future : table.past).replace("%s", text);
+  const suffix = future ? table.future : table.past;
+  return typeof suffix === "string" ? suffix.replace("%s", text) : suffix(text);
 }

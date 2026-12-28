@@ -13,7 +13,7 @@ Day.js と同じ I/F を持つ日時ライブラリ。日時の計算は Tempora
 | Node.js | 26 以降 |
 | Safari | 27.3 以降 |
 
-これより古い版では動かない。iOS・iPadOS では、ほかのブラウザも Safari と同じエンジンで動くので、OS が 27.3 以降である必要がある。
+これより古い版では、日時を作るときにエラーを投げる。iOS・iPadOS では、ほかのブラウザも Safari と同じエンジンで動くので、OS が 27.3 以降である必要がある。
 
 ブラウザ向けにビルドするだけなら、ビルドに使う Node.js の版は問わない。
 
@@ -25,13 +25,15 @@ npm install @piayo/intay
 
 ### TypeScript の設定
 
-型定義が `Temporal` の型を参照する。`Cannot find namespace 'Temporal'` と出たら、`tsconfig.json` の `lib` に `ESNext.Temporal` を足す（TypeScript 6 以降）。
+`target` か `lib` が `ES2025` 以降なら、設定は要らない（TypeScript 6 以降）。
+
+それより古いときは、`'Intl' has no exported member named 'DurationFormatOptions'` と出る。`tsconfig.json` の `lib` に `ES2025.Intl` を足す。
 
 ```json
-{ "compilerOptions": { "lib": ["ES2025", "DOM", "DOM.Iterable", "ESNext.Temporal"] } }
+{ "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable", "ES2025.Intl"] } }
 ```
 
-`target` が `ESNext` で `lib` を書いていないときと、`skipLibCheck` が `true` のときは要らない。TypeScript 5.9 以前では、`skipLibCheck` を `true` にする。
+`skipLibCheck` が `true` のときは要らない。TypeScript 5.9 以前では、`skipLibCheck` を `true` にする。
 
 ## 使い方
 
@@ -65,6 +67,7 @@ intay("2026-12-01").from(intay("2026-12-04")); // "3日前"
 
 - 実行中に呼んでもよい。利用者が選んだ言語に合わせて切り替えられる
 - 1 か所だけ変えるなら、インスタンスの `locale()` を使う: `intay("2026-12-04").locale("en")`
+- `ja` と `en` のほかの言語は、規則を渡して足せる（[docs/api.md §13.2](docs/api.md#132-ロケールを足す)）
 - 設定をほかと分けたいときは、`createIntay()` で別の関数を作る（[docs/api.md §13.1](docs/api.md#131-createintayoptions)）
 
 ## Day.js からの移行

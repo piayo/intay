@@ -47,7 +47,7 @@ export default defineConfig({
         optimizeDeps: {
           include: [
             "dayjs",
-            "dayjs/locale/ja.js",
+            ...["ja", "de", "fr", "pl", "ru"].map((name) => `dayjs/locale/${name}.js`),
             ...PLUGINS.map((name) => `dayjs/plugin/${name}.js`),
           ],
         },

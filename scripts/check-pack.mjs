@@ -2,6 +2,7 @@
 // 1. package.json: ランタイム依存・インストール時に動くスクリプト・bin がないこと
 // 2. ファイルの一覧: 決めたものだけが入っていること。dist/ は src/ と 1 対 1 に対応すること
 // 3. dist/ の JS: 相対パスの import だけで、外とやり取りする語・コードを組み立てて動かす語がないこと
+// 4. dist/ の型定義: `lib` が ES2025 だけの利用側でも、skipLibCheck なしで型検査が通ること（PLT-8）
 // `--keep` を付けると、確かめた tarball をリポジトリの直下に残す。公開するのは、その tarball
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -129,6 +130,23 @@ try {
       if (found)
         problems.push(`${path}:${index + 1}: 使わないと決めた語がある: ${found[0].trim()}`);
     });
+  }
+
+  // 4. dist/ の型定義。Temporal の型を参照すると、利用側の lib に ESNext.Temporal が要る
+  try {
+    execFileSync(
+      join(root, "node_modules/.bin/tsc"),
+      [
+        ..."--ignoreConfig --noEmit --strict --skipLibCheck false".split(" "),
+        ..."--target ES2025 --lib ES2025 --module NodeNext".split(" "),
+        "--types",
+        "",
+        join(unpacked, "dist/index.d.ts"),
+      ],
+      { cwd: work, encoding: "utf8", stdio: "pipe" },
+    );
+  } catch (error) {
+    problems.push(`型定義が、lib が ES2025 だけの環境で通らない:\n${error.stdout || error}`);
   }
 
   if (problems.length === 0) {

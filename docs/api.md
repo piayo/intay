@@ -585,7 +585,7 @@ intay.duration(0).toLocaleString({ secondsDisplay: "always" });                 
 
 ## 13. ロケール
 
-対応するロケールは `ja` と `en`。既定は `en`。
+最初から入っているロケールは `ja` と `en`。既定は `en`。ほかの言語は、規則を渡して足せる（[§13.2](#132-ロケールを足す)）。
 
 | API | 意味 |
 |---|---|
@@ -597,7 +597,7 @@ intay.duration(0).toLocaleString({ secondsDisplay: "always" });                 
 - ロケールで変わるのは、名前を出す書式トークン（[§9.1](#91-formattemplate)）と相対時間（[§11](#11-相対時間)）・期間（[§12](#12-期間)）の言葉
 - インスタンスと期間は、作ったときの既定のロケールを持つ。その後で `intay.locale(name)` を呼んでも、すでに作ったものは変わらない
 - インスタンスのロケールは、`add` や `startOf` などの結果にも引き継ぐ
-- 名前は `"ja"` と `"en"` だけを受ける。`"ja-JP"` や `"fr"` などを渡すと、`TypeError` を投げる
+- 名前は `"ja"` と `"en"`、足したロケールの名前だけを受ける。`"ja-JP"` などを渡すと、`TypeError` を投げる
 - `intay.locale(name)` は、同じ `intay` を import しているすべての場所に効く。アプリの最初に呼ぶか、言語を切り替えるときに呼ぶ
 
 ```ts
@@ -612,6 +612,13 @@ const before = intay("2026-12-04");
 intay.locale("ja");                  // "ja"
 intay("2026-12-04").format("dddd");  // "金曜日"
 before.format("dddd");               // "Friday"（先に作ったものは変わらない）
+```
+
+`navigator.language` や `<html lang="ja-JP">` の値は、地域が付いていることがある。言語の部分を取り出し、対応していない言語のときの既定を決めて渡す。
+
+```ts
+const { language } = new Intl.Locale(navigator.language); // "ja-JP" なら "ja"
+intay.locale(language === "ja" ? "ja" : "en");            // ja でなければ en
 ```
 
 ### 13.1 `createIntay(options)`
@@ -635,6 +642,60 @@ en("2026-12-04").format("dddd"); // "Friday"
 - テストで、設定をテストごとに分けたい
 
 作った関数も `locale(name)` を持つ。変わるのは、その関数の既定だけ。
+
+### 13.2 ロケールを足す
+
+`createIntay()` の `locales` に、名前と規則を渡す。使えるのは、その関数と、それで作ったインスタンス・期間だけ。
+
+```ts
+import { createIntay, type LocaleRules } from "@piayo/intay";
+
+const fr: LocaleRules = {
+  weekdayMin: ({ long }) => long.slice(0, 2),
+  relativeTime: {
+    future: "dans %s",
+    past: "il y a %s",
+    s: "quelques secondes",
+    m: "une minute",
+    mm: "%d minutes",
+    h: "une heure",
+    hh: "%d heures",
+    d: "un jour",
+    dd: "%d jours",
+    M: "un mois",
+    MM: "%d mois",
+    y: "un an",
+    yy: "%d ans",
+  },
+};
+
+const intayFr = createIntay({ locale: "fr", locales: { fr } });
+
+intayFr("2026-12-04").format("dddd D MMMM");       // "vendredi 4 décembre"
+intayFr("2026-12-04").from("2026-12-01");          // "dans 3 jours"
+intayFr("2026-12-04").locale("ja").format("dddd"); // "金曜日"（ja と en も使える）
+```
+
+| 規則 | 意味 |
+|---|---|
+| `weekdayMin` | いちばん短い曜日名（`dd`）を、長い名前 `long` と短い名前 `short` から作る関数 |
+| `relativeTime` | 相対時間（[§11](#11-相対時間)）と期間の `humanize()` の表。`%d` は数、`%s` は言い表しに置き換わる。1 文字の欄は 1 つぶん、2 文字の欄は 2 つ以上 |
+
+- 月・曜日・午前午後の名前は、`Intl` から作る。渡さなくてよい。月の名前は単独で使う形なので、日付の中で形が変わる言語（ロシア語など）では、合わないことがある
+- 名前は、`fr` や `pt-BR` のような言語タグにする。渡すときも、書いたとおりの名前だけを受ける
+- `relativeTime` の欄は、関数にもできる。`(count, withoutSuffix, key, isFuture) => string` の形で、複数形が 3 通り以上ある言語や、「前」「後」の有無で形が変わる言語に使う。`count` は、1 文字の欄（`s` を除く）では 1。`future` と `past` は `(text) => string`
+- 次のときは、`createIntay()` が `TypeError` を投げる
+  - `ja` か `en` を上書きしようとした
+  - 規則が足りない
+  - 実行環境の `Intl` が、その言語のデータを持っていない
+
+ロシア語のように、数で形が変わる言語の例:
+
+```ts
+const plural = new Intl.PluralRules("ru");
+const days = { one: "день", few: "дня", many: "дней", other: "дня", zero: "дней", two: "дня" };
+const dd = (count: number) => `${count} ${days[plural.select(count)]}`; // 3 дня、5 дней、21 день
+```
 
 ## 14. 単位
 
@@ -680,12 +741,16 @@ en("2026-12-04").format("dddd"); // "Friday"
 | `IntayStatic` | `createIntay()` が返す関数 |
 | `IntayInput` | 生成・比較・`diff` に渡せる入力 |
 | `IntayOptions` | `createIntay()` の設定 |
-| `LocaleName` | `"ja" \| "en"` |
+| `LocaleName` | 最初から入っているロケールの名前（`"ja" \| "en"`） |
+| `LocaleRules` | 足すロケールの規則（[§13.2](#132-ロケールを足す)） |
+| `RelativeTimeRules`・`RelativeTimeText`・`RelativeTimeKey` | 規則の `relativeTime` の表・1 つの欄・欄の名前 |
 | `Unit` | 単位の正式名 |
 | `UnitType` | `get`・`set` に渡せる単位（別名を含む。週はない） |
 | `OpUnitType` | `add`・`startOf` などに渡せる単位（別名を含む） |
 | `Duration` | 期間（クラス） |
 | `DurationParts` | 期間を作るオブジェクト（`{ hours: 1, minutes: 30 }`） |
+
+ロケールを足した関数のインスタンスと期間は、`Intay<"fr">`・`Duration<"fr">` のように、足した名前を型引数に持つ。
 
 `intay` は、型の名前空間 `Intay` と `OpUnitType` も持つ。
 

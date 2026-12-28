@@ -5,8 +5,7 @@
  * トークンでない文字も、そのまま出す。
  */
 import type { Clock } from "./civil.js";
-import { namesOf } from "./locale/index.js";
-import type { LocaleName } from "./types.js";
+import { namesOf, type Locales } from "./locale/index.js";
 
 const TOKENS =
   /\[([^\]]+)\]|YYYY|YY|M{1,4}|D{1,2}|d{1,4}|H{1,2}|h{1,2}|m{1,2}|s{1,2}|SSS|Z{1,2}|A|a/g;
@@ -40,7 +39,8 @@ export function format(
   plain: Clock,
   offsetMinutes: number,
   template: string,
-  locale: LocaleName,
+  locale: string,
+  locales?: Locales,
 ): string {
   return template.replace(TOKENS, (token: string, escaped: string | undefined) => {
     if (escaped !== undefined) return escaped;
@@ -54,9 +54,9 @@ export function format(
       case "MM":
         return pad(plain.month);
       case "MMM":
-        return pick(namesOf(locale).monthsShort, plain.month - 1);
+        return pick(namesOf(locale, locales).monthsShort, plain.month - 1);
       case "MMMM":
-        return pick(namesOf(locale).months, plain.month - 1);
+        return pick(namesOf(locale, locales).months, plain.month - 1);
       case "D":
         return String(plain.day);
       case "DD":
@@ -64,11 +64,11 @@ export function format(
       case "d":
         return String(plain.dayOfWeek % 7);
       case "dd":
-        return pick(namesOf(locale).weekdaysMin, plain.dayOfWeek % 7);
+        return pick(namesOf(locale, locales).weekdaysMin, plain.dayOfWeek % 7);
       case "ddd":
-        return pick(namesOf(locale).weekdaysShort, plain.dayOfWeek % 7);
+        return pick(namesOf(locale, locales).weekdaysShort, plain.dayOfWeek % 7);
       case "dddd":
-        return pick(namesOf(locale).weekdays, plain.dayOfWeek % 7);
+        return pick(namesOf(locale, locales).weekdays, plain.dayOfWeek % 7);
       case "H":
         return String(plain.hour);
       case "HH":
@@ -90,9 +90,9 @@ export function format(
       case "Z":
         return offset(offsetMinutes, ":");
       case "A":
-        return pick(namesOf(locale).meridiem, plain.hour < 12 ? 0 : 1);
+        return pick(namesOf(locale, locales).meridiem, plain.hour < 12 ? 0 : 1);
       case "a":
-        return pick(namesOf(locale).meridiem, plain.hour < 12 ? 0 : 1).toLowerCase();
+        return pick(namesOf(locale, locales).meridiem, plain.hour < 12 ? 0 : 1).toLowerCase();
       default:
         // TOKENS に合うトークンで、残るのは ZZ だけ
         return offset(offsetMinutes, "");
