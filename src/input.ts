@@ -180,12 +180,16 @@ export const validMs = (ms: number): number =>
  * 日時のオブジェクトを作らなくてもエポックミリ秒が決まる入力なら、その値（不正な日時は `NaN`）。
  * 文字列などは `undefined`（BHV-12）。
  *
- * 数値は、小数を切り捨てる。
+ * 数値は、小数を切り捨てる。`toDate()` を持つオブジェクトは、それが返す `Date` の時点にする（BHV-14）。
  */
 export function epochOf(input: unknown): number | undefined {
   if (input === undefined) return Date.now();
   if (typeof input === "number") return validMs(Math.trunc(input));
   if (input instanceof Date) return validMs(input.getTime());
+  if (typeof input === "object" && input !== null && "toDate" in input) {
+    const date: unknown = typeof input.toDate === "function" ? input.toDate() : undefined;
+    if (date instanceof Date) return validMs(date.getTime());
+  }
   return undefined;
 }
 

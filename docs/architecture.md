@@ -26,6 +26,7 @@
 | オフセット付きの文字列 | その時点のエポックミリ秒として持つ。よくある形（`…:ss` か `…:ss.SSS` に、`Z` か `±HH:mm`）は整数の計算で読み（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）、ほかは `Instant` として読む |
 | オフセットなしの文字列 | 欄から、整数の計算でエポックミリ秒にする（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）。できないときは、欄から `PlainDateTime` を作り、ローカルの `ZonedDateTime` にする。範囲外の値があるときは、1 月 1 日 0 時の `PlainDateTime` に各欄を足す（[BHV-3](decisions/behavior.md#bhv-3-文字列は決まった形だけを読む)） |
 | インスタンス | 同じ日時とロケール |
+| `toDate()` を持つオブジェクト | 返された `Date` と同じ（[BHV-14](decisions/behavior.md#bhv-14-todate-を持つオブジェクトを入力に受ける)） |
 | 文字列と書式 | 書式に従って欄を読み、ない欄を今日の日付から補ってから、オフセットなしの文字列と同じ手順で時点にする（[BHV-6](decisions/behavior.md#bhv-6-書式を指定した解析の規則)） |
 
 Temporal は、範囲外の値と読めない文字列で `RangeError` を投げる。これを捕まえて不正な日時にする。`TypeError` は捕まえない。

@@ -265,10 +265,11 @@ type Inclusivity = (typeof INCLUSIVITIES)[number];
  * - `null`: 不正な日時
  * - 文字列: オフセットがなければローカル時刻、あればその時点（BHV-3）
  * - 数値: エポックミリ秒
+ * - `toDate()` を持つオブジェクト（ほかの日時ライブラリのインスタンスなど）: その時点（BHV-14）
  *
  * 書式を付けたときは、文字列だけを読む。ほかの入力は不正な日時になる（インスタンスは除く）。
  */
-export type IntayInput = string | number | Date | Intay | null | undefined;
+export type IntayInput = string | number | Date | Intay | { toDate(): Date } | null | undefined;
 
 /**
  * インスタンスの状態。通常のプロパティに、数値と文字列で持つ（API-3）。
