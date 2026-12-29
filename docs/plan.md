@@ -52,7 +52,7 @@
 | 7 | 追加機能 | 必要と分かったものだけ。足したのは、Proxy に包んでも使えるようにすること（[API-3](decisions/api.md#api-3-インスタンスと期間はproxy-に包んでも使える)）。週・四半期・Temporal 型との相互変換は、必要が分かっていないので足していない。UTC・タイムゾーンは Phase 10 で足した | 完了 |
 | 8 | 置き換えの検証 | Day.js を使う実際のコードを Intay に置き換えて動かす。差の一覧、ブラウザでの確認、バンドルサイズの比較。置き換えは作業用のコピーで、移行の skill の手順どおりに行った。このリポジトリに足したのは、バンドルサイズと性能の比較（`pnpm size`・`pnpm bench`、[compatibility.md §4・§5](compatibility.md#4-バンドルサイズ)、全件の記録と改善の調査は [performance.md](performance.md)）と、skill の補足（公開している I/F の棚卸し、型の対応表など）。置き換えた先の差の一覧は、このリポジトリには書かない | 完了 |
 | 9 | リリース準備 | README・API 文書・ブラウザ対応表・CHANGELOG・CONTRIBUTING・npm 公開の設定・ライセンス（[PLT-4](decisions/platform.md#plt-4-ライセンスと版)）・サプライチェーンへの備え（[PLT-5](decisions/platform.md#plt-5-サプライチェーンへの備え)）。npm への公開そのものは、この Phase に含めない。手順は `CONTRIBUTING.md` | 完了 |
-| 10 | UTC・タイムゾーン | `utc`・`timezone` と同じ I/F（[API-8](decisions/api.md#api-8-utc-とタイムゾーンを本体に入れる)・[BHV-15](decisions/behavior.md#bhv-15-指定したタイムゾーンでの計算)）。利用側の評価（2026-12-29）を受けて足した | 完了（2026-12-29。未公開） |
+| 10 | UTC・タイムゾーン | `utc`・`timezone` と同じ I/F（[API-8](decisions/api.md#api-8-utc-とタイムゾーンを本体に入れる)・[BHV-15](decisions/behavior.md#bhv-15-指定したタイムゾーンでの計算)）。利用側の評価（2026-12-29）を受けて足した | 完了（2026-12-29。0.5.0 で公開） |
 
 完了条件:
 
