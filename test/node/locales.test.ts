@@ -6,6 +6,7 @@ import "dayjs/locale/pl.js";
 import "dayjs/locale/ru.js";
 import { dayjs } from "../../example/reference.js";
 import { createIntay, type LocaleRules, type RelativeTimeRules } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 const fr = {
   weekdayMin: ({ long }) => long.slice(0, 2),
@@ -75,7 +76,7 @@ describe("足したロケール", () => {
     }
   });
 
-  test("最初から入っている ja と en に切り替えて、戻せる", () => {
+  test("用意してある ja と en に切り替えて、戻せる", () => {
     const f = createIntay({ locale: "ja", locales: { fr } });
     expect(f("2026-12-04").format("dddd")).toBe("金曜日");
     expect(f("2026-12-04").locale("fr").format("dddd")).toBe("vendredi");

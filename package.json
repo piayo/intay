@@ -29,11 +29,17 @@
     "CHANGELOG.md"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/locale/ja.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./locale/ja": {
+      "types": "./dist/locale/ja.d.ts",
+      "default": "./dist/locale/ja.js"
     },
     "./package.json": "./package.json"
   },

@@ -1,6 +1,7 @@
 // Temporal がない環境での動き（PLT-1）
 import { afterEach, expect, test, vi } from "vitest";
 import { createIntay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();

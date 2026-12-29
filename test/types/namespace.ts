@@ -1,5 +1,6 @@
 // docs/decisions/api.md API-2 の例。型だけを確かめる（tsc --noEmit で検査し、実行はしない）
 import { createIntay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 import type * as types from "../../src/index.js";
 
 const intay = createIntay({ locale: "ja" });

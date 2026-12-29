@@ -1,5 +1,6 @@
 // skills/migrate-from-dayjs/SKILL.md の手順 4 の例。型だけを確かめる（tsc --noEmit で検査し、実行はしない）
 import { createIntay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 import type * as intay from "../../src/index.js";
 
 const dayjs = createIntay({ locale: "ja" });

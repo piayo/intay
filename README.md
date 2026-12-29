@@ -56,10 +56,11 @@ intay.duration(90, "minutes").asHours();                                  // 1.5
 
 ### 日本語で出す
 
-曜日・月の名前と相対時間の言葉は、既定では英語（`en`）。アプリの最初に `intay.locale("ja")` を 1 度呼ぶと、その後に作る日時が日本語になる。
+曜日・月の名前と相対時間の言葉は、既定では英語（`en`）。日本語のロケールは別のファイルにあるので、アプリの最初に import して、`intay.locale("ja")` を 1 度呼ぶ。その後に作る日時が日本語になる。
 
 ```ts
 import { intay } from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 
 intay.locale("ja");
 
@@ -67,7 +68,8 @@ intay("2026-12-04").format("YYYY年M月D日(dd)"); // "2026年12月4日(金)"
 intay("2026-12-01").from(intay("2026-12-04")); // "3日前"
 ```
 
-- 実行中に呼んでもよい。利用者が選んだ言語に合わせて切り替えられる
+- import するのは、アプリで 1 か所だけでよい。import しただけでは、既定は `en` のまま。import せずに `"ja"` を使うと、`TypeError` を投げる
+- `locale(name)` は、実行中に呼んでもよい。利用者が選んだ言語に合わせて切り替えられる
 - 1 か所だけ変えるなら、インスタンスの `locale()` を使う: `intay("2026-12-04").locale("en")`
 - `ja` と `en` のほかの言語は、規則を渡して足せる（[docs/api.md §13.2](docs/api.md#132-ロケールを足す)）
 - 設定をほかと分けたいときは、`createIntay()` で別の関数を作る（[docs/api.md §13.1](docs/api.md#131-createintayoptions)）
@@ -86,11 +88,12 @@ dayjs.locale("ja");
 
 // 後
 import dayjs from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 dayjs.locale("ja");
 ```
 
 - import の行: `"dayjs"` を `"@piayo/intay"` に変える
-- ロケールの import（`dayjs/locale/ja`）: 消す。`ja` と `en` は最初から入っている。`dayjs.locale("ja")` はそのまま
+- ロケールの import: `"dayjs/locale/ja"` を `"@piayo/intay/locale/ja"` に変える。`dayjs.locale("ja")` はそのまま
 - プラグインの import と `extend()`: 消す。必要な機能は最初から入っている
 - 型の `dayjs.Dayjs`: `dayjs.Intay` に書き換える
 

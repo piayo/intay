@@ -4,11 +4,11 @@
  * - 月名・曜日・午前午後は `Intl.DateTimeFormat` から作る（BHV-5）。Intl にない規則だけを、
  *   ロケールごとのファイルに置く。作った表は、ロケールごとに 1 度だけ作って持つ
  * - 相対時間の文字列表は、ロケールごとのファイルに持つ（BHV-1）
- * - `ja` と `en` のほかは、`createIntay()` の `locales` で関数ごとに足す（API-5）
+ * - 最初から入っているのは `en` だけ。`ja` は `./ja.js` を読み込むと使える（API-7）
+ * - ほかのロケールは、`createIntay()` の `locales` で関数ごとに足す（API-5）
  */
 import type { LocaleName, LocaleRules, RelativeTimeRules } from "../types.js";
 import * as en from "./en.js";
-import * as ja from "./ja.js";
 
 /** 月は 1 月から、曜日は日曜から並べる。 */
 export interface Names {
@@ -29,15 +29,22 @@ export interface Names {
 /** 関数に足したロケールの規則。足していなければ `undefined`（API-5）。 */
 export type Locales = Readonly<Record<string, LocaleRules>>;
 
-const RULES: Readonly<Record<LocaleName, LocaleRules>> = { ja, en };
+/** 使えるロケールの規則。`ja` は、`./ja.js` を読み込むと入る（API-7）。 */
+const RULES: Record<string, LocaleRules> = { en };
+
+/** 用意してあるロケールを使えるようにする。`./ja.js` だけが呼ぶ。利用者には出さない（API-7）。 */
+export function register(name: LocaleName, rules: LocaleRules): void {
+  RULES[name] = rules;
+}
+
+/** 用意してあるロケールの名前か。読み込んでいなくても真にする。 */
+const isProvided = (name: string): boolean => name === "ja" || Object.hasOwn(RULES, name);
 
 const RELATIVE_TIME_KEYS = Object.keys(en.relativeTime) as (keyof RelativeTimeRules)[];
 
-/** ロケールの規則。最初から入っているものを先に見る（上書きは受けない）。 */
+/** ロケールの規則。用意してあるものを先に見る（上書きは受けない）。 */
 const rulesOf = (locale: string, locales: Locales | undefined): LocaleRules =>
-  Object.hasOwn(RULES, locale)
-    ? RULES[locale as LocaleName]
-    : ((locales as Locales)[locale] as LocaleRules);
+  (Object.hasOwn(RULES, locale) ? RULES[locale] : (locales as Locales)[locale]) as LocaleRules;
 
 /** 使えるロケールの名前かを確かめる。ほかは `TypeError`。 */
 export function assertLocale(name: unknown, locales?: Locales): asserts name is string {
@@ -45,6 +52,11 @@ export function assertLocale(name: unknown, locales?: Locales): asserts name is 
     typeof name !== "string" ||
     !(Object.hasOwn(RULES, name) || (locales !== undefined && Object.hasOwn(locales, name)))
   ) {
+    if (name === "ja") {
+      throw new TypeError(
+        'intay: ロケール ja を使うには、先に import "@piayo/intay/locale/ja" で読み込みます',
+      );
+    }
     throw new TypeError(`intay: ロケール ${String(name)} は使えません`);
   }
 }
@@ -70,8 +82,9 @@ export function readLocales(input: unknown): Locales | undefined {
   }
   const locales: Record<string, LocaleRules> = {};
   for (const [name, value] of Object.entries(input)) {
-    if (Object.hasOwn(RULES, name)) {
-      throw new TypeError(`intay: 最初から入っているロケール ${name} は上書きできません`);
+    // `ja` は、読み込んだかどうかで結果を変えない
+    if (isProvided(name)) {
+      throw new TypeError(`intay: 用意してあるロケール ${name} は上書きできません`);
     }
     // 黙って実行環境の言語で出さない
     if (!isSupported(name)) {

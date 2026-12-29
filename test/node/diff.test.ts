@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { dayjs } from "../../example/reference.js";
 import intay from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 const UNITS = [
   "year",

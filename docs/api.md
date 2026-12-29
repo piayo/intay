@@ -49,10 +49,11 @@ default export も同じ関数。`import intay from "@piayo/intay"` とも書け
 
 ### `intay.locale(name)`
 
-既定のロケールは `en`。日本語にするには、アプリの最初に 1 度呼ぶ。詳しくは [§13](#13-ロケール)。
+既定のロケールは `en`。日本語にするには、アプリの最初に `@piayo/intay/locale/ja` を import して、1 度呼ぶ。詳しくは [§13](#13-ロケール)。
 
 ```ts
 import { intay } from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 
 intay.locale("ja");
 
@@ -69,6 +70,7 @@ intay("2026-12-04").format("M月D日(dd)"); // "12月4日(金)"
 
 ```ts
 import { createIntay } from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 
 const intay = createIntay({ locale: "ja" }); // 直下に置いてよい
 
@@ -605,7 +607,16 @@ intay.duration(0).toLocaleString({ secondsDisplay: "always" });                 
 
 ## 13. ロケール
 
-最初から入っているロケールは `ja` と `en`。既定は `en`。ほかの言語は、規則を渡して足せる（[§13.2](#132-ロケールを足す)）。
+用意してあるロケールは `en` と `ja`。ほかの言語は、規則を渡して足せる（[§13.2](#132-ロケールを足す)）。
+
+| ロケール | 使い方 |
+|---|---|
+| `en` | 最初から入っている。既定のロケール |
+| `ja` | `import "@piayo/intay/locale/ja"` で読み込むと使える |
+
+- 読み込むのは、アプリで 1 か所だけでよい。`createIntay()` で作った関数と、読み込む前に作った日時でも使える
+- 読み込んだだけでは、既定のロケールは変わらない
+- 読み込まずに `"ja"` を渡すと、`TypeError` を投げる。型では見つからない
 
 | API | 意味 |
 |---|---|
@@ -617,7 +628,7 @@ intay.duration(0).toLocaleString({ secondsDisplay: "always" });                 
 - ロケールで変わるのは、名前を出す書式トークン（[§9.1](#91-formattemplate)）と相対時間（[§11](#11-相対時間)）・期間（[§12](#12-期間)）の言葉
 - インスタンスと期間は、作ったときの既定のロケールを持つ。その後で `intay.locale(name)` を呼んでも、すでに作ったものは変わらない
 - インスタンスのロケールは、`add` や `startOf` などの結果にも引き継ぐ
-- 名前は `"ja"` と `"en"`、足したロケールの名前だけを受ける。`"ja-JP"` などを渡すと、`TypeError` を投げる
+- 名前は `"en"`、読み込んだ `"ja"`、足したロケールの名前だけを受ける。`"ja-JP"` などを渡すと、`TypeError` を投げる
 - `intay.locale(name)` は、同じ `intay` を import しているすべての場所に効く。アプリの最初に呼ぶか、言語を切り替えるときに呼ぶ
 
 ```ts
@@ -627,6 +638,7 @@ intay("2026-12-04").locale("en").format("dddd, MMMM D");  // "Friday, December 4
 
 ```ts
 import { intay } from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 
 const before = intay("2026-12-04");
 intay.locale("ja");                  // "ja"
@@ -647,6 +659,7 @@ intay.locale(language === "ja" ? "ja" : "en");            // ja でなければ 
 
 ```ts
 import { createIntay } from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 
 const ja = createIntay({ locale: "ja" }); // locale: "ja" | "en"
 const en = createIntay({ locale: "en" });
@@ -669,6 +682,7 @@ en("2026-12-04").format("dddd"); // "Friday"
 
 ```ts
 import { createIntay, type LocaleRules } from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 
 const fr: LocaleRules = {
   weekdayMin: ({ long }) => long.slice(0, 2),
@@ -693,7 +707,7 @@ const intayFr = createIntay({ locale: "fr", locales: { fr } });
 
 intayFr("2026-12-04").format("dddd D MMMM");       // "vendredi 4 décembre"
 intayFr("2026-12-04").from("2026-12-01");          // "dans 3 jours"
-intayFr("2026-12-04").locale("ja").format("dddd"); // "金曜日"（ja と en も使える）
+intayFr("2026-12-04").locale("ja").format("dddd"); // "金曜日"（en と、読み込んだ ja も使える）
 ```
 
 | 規則 | 意味 |
@@ -705,7 +719,7 @@ intayFr("2026-12-04").locale("ja").format("dddd"); // "金曜日"（ja と en �
 - 名前は、`fr` や `pt-BR` のような言語タグにする。渡すときも、書いたとおりの名前だけを受ける
 - `relativeTime` の欄は、関数にもできる。`(count, withoutSuffix, key, isFuture) => string` の形で、複数形が 3 通り以上ある言語や、「前」「後」の有無で形が変わる言語に使う。`count` は、1 文字の欄（`s` を除く）では 1。`future` と `past` は `(text) => string`
 - 次のときは、`createIntay()` が `TypeError` を投げる
-  - `ja` か `en` を上書きしようとした
+  - `ja` か `en` を上書きしようとした（`ja` は、読み込んでいなくても）
   - 規則が足りない
   - 実行環境の `Intl` が、その言語のデータを持っていない
 
@@ -761,7 +775,7 @@ const dd = (count: number) => `${count} ${days[plural.select(count)]}`; // 3 д�
 | `IntayStatic` | `createIntay()` が返す関数 |
 | `IntayInput` | 生成・比較・`diff` に渡せる入力 |
 | `IntayOptions` | `createIntay()` の設定 |
-| `LocaleName` | 最初から入っているロケールの名前（`"ja" \| "en"`） |
+| `LocaleName` | 用意してあるロケールの名前（`"ja" \| "en"`）。`ja` は、読み込むと使える（[§13](#13-ロケール)） |
 | `LocaleRules` | 足すロケールの規則（[§13.2](#132-ロケールを足す)） |
 | `RelativeTimeRules`・`RelativeTimeText`・`RelativeTimeKey` | 規則の `relativeTime` の表・1 つの欄・欄の名前 |
 | `Unit` | 単位の正式名 |
@@ -785,6 +799,7 @@ const d: intay.Intay = intay();
 ```ts
 import { createIntay } from "@piayo/intay";
 import type * as types from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 
 const intay = createIntay({ locale: "ja" });
 declare namespace intay {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { dayjs } from "../../example/reference.js";
 import intay, { type DurationParts, type OpUnitType } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 const FULL = "YYYY-MM-DD HH:mm:ss.SSS Z";
 const base = intay("2026-12-04 15:07:09.123");

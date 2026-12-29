@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 import intay, { createIntay, intay as named, type LocaleName } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 describe("ロケール", () => {
   test("名前付きの export は、default export と同じ関数", () => {

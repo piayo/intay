@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { dayjs } from "../../example/reference.js";
 import intay, { createIntay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 const base = intay("2026-12-04 15:07:09.123");
 const morning = intay("2026-12-04 00:05:06.007");

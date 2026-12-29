@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { dayjs } from "../../example/reference.js";
 import { createIntay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 const ja = createIntay({ locale: "ja" });
 const en = createIntay({ locale: "en" });

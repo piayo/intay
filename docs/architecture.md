@@ -48,11 +48,12 @@ src/
 ├── duration.ts    # 期間: 生成・as*・部分・humanize・format・toLocaleString・add など（済）
 └── locale/        # ロケール表: 名前は Intl から作る。相対時間の文字列表は自前で持つ（済）
     ├── index.ts   # 名前の表を作って持つ。ロケール名と、足すロケールの規則を確かめる
-    ├── ja.ts      # ja だけの規則と、相対時間の文字列表
+    ├── ja.ts      # 読み込むと ja を使えるようにする入口（@piayo/intay/locale/ja）。ja だけの規則と、相対時間の文字列表
     └── en.ts      # en だけの規則と、相対時間の文字列表
 ```
 
 - 依存の向き: `index → create → (instance, parse) → duration → (input, format, relative) → (civil, units, locale)`
+- `locale/ja` は、`index` からは読まない。利用者が読み込むと、`locale/index` に規則を入れる（[API-7](decisions/api.md#api-7-ja-を本体から分け読み込んで使う)）
 - `duration` は、日時（`instance`・`input`）に依存しない。`humanize` は `relative` に、固定の長さで数える関数を渡す
 - `instance` は、期間を足すために `duration` に依存する。期間の部分は、`duration.ts` が出す関数（`addendsOf`）を通して読む。公開の API には出さない
 - `duration` の `toLocaleString` は、`Intl.DurationFormat` をロケールとオプションの組ごとに持つ。上限は 50 個で、超えたら空にする（[BHV-11](decisions/behavior.md#bhv-11-期間の-tolocalestring)）

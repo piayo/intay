@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import intay, { createIntay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 const TEXT = "2026-12-04T06:07:09.123Z";
 const base = intay(TEXT);

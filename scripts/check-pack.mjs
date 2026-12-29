@@ -104,7 +104,7 @@ try {
   }
   // exports の入口は、決めたものだけ。どれも、tarball の中のファイルを指すこと
   const entries = Object.keys(pkg.exports).join(" ");
-  if (entries !== ". ./package.json") problems.push(`exports の入口が違う: ${entries}`);
+  if (entries !== ". ./locale/ja ./package.json") problems.push(`exports の入口が違う: ${entries}`);
   const targets = Object.values(pkg.exports).flatMap((entry) =>
     typeof entry === "string" ? [entry] : Object.values(entry),
   );
@@ -142,6 +142,7 @@ try {
         "--types",
         "",
         join(unpacked, "dist/index.d.ts"),
+        join(unpacked, "dist/locale/ja.d.ts"),
       ],
       { cwd: work, encoding: "utf8", stdio: "pipe" },
     );

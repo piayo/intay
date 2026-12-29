@@ -9,7 +9,7 @@ process.env.TZ = "Asia/Tokyo";
 
 import { join } from "node:path";
 
-import { bundle, DAYJS_SAME_FEATURES, INTAY, root } from "./bundle.mjs";
+import { bundle, DAYJS_SAME_FEATURES, INTAY, INTAY_JA, root } from "./bundle.mjs";
 
 const NAMES = ["Intay", "Day.js"];
 const BROWSERS = ["chromium", "firefox"];
@@ -26,6 +26,7 @@ for (const target of targets) {
 const code = await bundle(
   [
     `import { createIntay } from ${INTAY};`,
+    `import ${INTAY_JA};`,
     ...DAYJS_SAME_FEATURES,
     `import { run } from ${JSON.stringify(join(root, "scripts/bench-cases.mjs"))};`,
     `export default () => run({ Intay: createIntay({ locale: "ja" }), "Day.js": dayjs }, () => performance.now());`,

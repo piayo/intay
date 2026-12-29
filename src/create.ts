@@ -38,6 +38,7 @@ export interface IntayStatic<L extends string = never> {
  * 既定のロケールを決めた関数を作る。既定のロケールは関数ごとに持ち、関数どうしでは共有しない（API-4）。
  *
  * ```ts
+ * import "@piayo/intay/locale/ja";
  * const intay = createIntay({ locale: "ja" });
  * intay().locale(); // "ja"
  * ```

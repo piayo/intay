@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import intay, { createIntay, Duration, Intay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 // API-3: 状態管理のライブラリやフレームワークは、オブジェクトを Proxy で包んだり、別のオブジェクトへ写したりする。
 // どの包み方でも、包む前と同じ結果になることを確かめる。

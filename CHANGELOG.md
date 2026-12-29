@@ -6,6 +6,10 @@
 
 ## 未公開
 
+- **I/F の変更**: `ja` を本体から分けた。`ja` を使うには、`import "@piayo/intay/locale/ja"` を足す（[docs/api.md §13](docs/api.md#13-ロケール)）
+  - アプリで 1 か所だけでよい。`intay.locale("ja")` や `createIntay({ locale: "ja" })` は、そのまま使える
+  - 読み込まずに `"ja"` を渡すと、`TypeError` を投げる。型では見つからない
+  - 既定のロケールは、これまでと同じ `en`
 - `ja` と `en` のほかのロケールを、`createIntay()` の `locales` で足せるようにした（[docs/api.md §13.2](docs/api.md#132-ロケールを足す)）
   - 型 `LocaleRules`・`RelativeTimeRules`・`RelativeTimeText`・`RelativeTimeKey` を足した
   - 型 `Intay`・`Duration`・`IntayStatic`・`IntayOptions` は、足したロケールの名前を型引数に取る。省けば、これまでと同じ

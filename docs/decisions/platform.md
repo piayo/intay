@@ -23,7 +23,7 @@
 
 - 状態: 採用（2026-12-04）
 - 決定:
-  - ESM のみ。エントリは `exports["."]` の 1 つで、`sideEffects: false`
+  - ESM のみ。エントリは `exports["."]` と、`ja` を読み込む `exports["./locale/ja"]`（API-7。2026-12-29 追加）。`sideEffects` は、`ja` のファイルだけ
   - ランタイム依存はゼロ
   - `tsc` だけで `dist/` に JS と型定義を出す。バンドラーは使わない
   - source map と declaration map は出さない（2026-12-04）
