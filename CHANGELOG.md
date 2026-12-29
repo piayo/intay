@@ -4,7 +4,7 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
-## 未公開
+## 0.4.0（2026-12-29）
 
 - **I/F の変更**: `ja` を本体から分けた。`ja` を使うには、`import "@piayo/intay/locale/ja"` を足す（[docs/api.md §13](docs/api.md#13-ロケール)）
   - アプリで 1 か所だけでよい。`intay.locale("ja")` や `createIntay({ locale: "ja" })` は、そのまま使える
