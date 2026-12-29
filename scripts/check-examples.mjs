@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 
 const root = join(dirname(new URL(import.meta.url).pathname), "..");
 const { createIntay } = await import(join(root, "dist/index.js"));
+await import(join(root, "dist/locale/ja.js"));
 const ja = createIntay({ locale: "ja" });
 
 const FILES = ["README.md", "docs/api.md"];
@@ -29,6 +30,12 @@ for (const file of FILES) {
     // 例の中の `intay.locale("ja")` は、その後の行に効く。ほかの例は ja
     const imported = /import (?:intay|\{ intay \}) from "@piayo\/intay"/.test(block);
     const intay = imported ? createIntay({ locale: "en" }) : ja;
+    // ja を使う例は、読み込む行も載せる（API-7）
+    if (/^import .*"@piayo\/intay"/m.test(block) && /locale(?:\(|: )"ja"/.test(block)) {
+      if (!block.includes('import "@piayo/intay/locale/ja";')) {
+        problems.push(`${file}: ja を使う例に import "@piayo/intay/locale/ja" がない:\n${block}`);
+      }
+    }
     for (const line of block.split("\n")) {
       // 期待する値を書いていない `intay.locale("ja");` も動かす。その後の行に効く
       const setter = /^intay\.locale\("([^"]*)"\);$/.exec(line.trim());

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { dayjs } from "../../example/reference.js";
 import intay, { createIntay, Duration, type DurationParts } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;

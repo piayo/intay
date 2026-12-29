@@ -1,6 +1,6 @@
 {
   "name": "@piayo/intay",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A date library with the same interface as Day.js, built on Temporal and Intl",
   "keywords": [
     "date",
@@ -29,11 +29,17 @@
     "CHANGELOG.md"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/locale/ja.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./locale/ja": {
+      "types": "./dist/locale/ja.d.ts",
+      "default": "./dist/locale/ja.js"
     },
     "./package.json": "./package.json"
   },

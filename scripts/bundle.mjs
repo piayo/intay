@@ -7,6 +7,8 @@ export const root = join(dirname(new URL(import.meta.url).pathname), "..");
 
 /** ビルドした Intay の入口。 */
 export const INTAY = JSON.stringify(join(root, "dist/index.js"));
+/** ロケール `ja` の入口。 */
+export const INTAY_JA = JSON.stringify(join(root, "dist/locale/ja.js"));
 
 const DAYJS_PLUGINS = [
   "customParseFormat",

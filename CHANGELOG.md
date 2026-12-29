@@ -4,6 +4,21 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
+## 0.4.0（2026-12-29）
+
+- **I/F の変更**: `ja` を本体から分けた。`ja` を使うには、`import "@piayo/intay/locale/ja"` を足す（[docs/api.md §13](docs/api.md#13-ロケール)）
+  - アプリで 1 か所だけでよい。`intay.locale("ja")` や `createIntay({ locale: "ja" })` は、そのまま使える
+  - 読み込まずに `"ja"` を渡すと、`TypeError` を投げる。型では見つからない
+  - 既定のロケールは、これまでと同じ `en`
+- `ja` と `en` のほかのロケールを、`createIntay()` の `locales` で足せるようにした（[docs/api.md §13.2](docs/api.md#132-ロケールを足す)）
+  - 型 `LocaleRules`・`RelativeTimeRules`・`RelativeTimeText`・`RelativeTimeKey` を足した
+  - 型 `Intay`・`Duration`・`IntayStatic`・`IntayOptions` は、足したロケールの名前を型引数に取る。省けば、これまでと同じ
+- `Temporal` がない環境で日時を作ると、必要な環境を書いたエラーを投げるようにした。これまでは `Temporal is not defined`（`ReferenceError`）だった。`import` と `createIntay()` では投げない
+- 相対時間（`from`・`to`・`fromNow`・`toNow`）を速くした。作ったばかりの日時の、差が 1 か月ほどまでの `fromNow()` は、Node.js と Chromium で約 3〜11 倍速い。結果は変わらない
+- 型定義から `Temporal` の型を外した。`skipLibCheck` を付けていない利用側でも、`lib` に `ESNext.Temporal` を足さなくてよい。README に、TypeScript の設定の説明を足した
+- ライブラリに組み込むときの注意（[docs/api.md §2](docs/api.md#ライブラリに組み込むとき)）と、版の範囲の決め方（README）を足した
+- `"ja-JP"` のような地域付きの言語タグから、ロケールの名前を選ぶ例を足した（[docs/api.md §13](docs/api.md#13-ロケール)）
+
 ## 0.3.0（2026-12-28）
 
 - `toDate()` が `Date` を返すオブジェクトを、生成・比較・`diff`・相対時間の入力に受けるようにした。Day.js のインスタンスなどを、そのまま渡せる（[docs/api.md §3](docs/api.md#3-生成)）

@@ -18,6 +18,9 @@ const PLUGINS = [
   "relativeTime",
 ];
 
+/** 1 つのテストの上限。数万通りを比べるテストは、CI では手元の何倍もかかる。 */
+const TEST_TIMEOUT = 30_000;
+
 /**
  * タイムゾーンを固定して Node.js で動かすプロジェクト。
  *
@@ -30,6 +33,7 @@ const nodeProject = (timeZone: string) => ({
     name: `node:${timeZone}`,
     include: ["test/node/**/*.test.ts"],
     environment: "node",
+    testTimeout: TEST_TIMEOUT,
     env: { TZ: timeZone },
     provide: { timeZone },
   },
@@ -47,7 +51,7 @@ export default defineConfig({
         optimizeDeps: {
           include: [
             "dayjs",
-            "dayjs/locale/ja.js",
+            ...["ja", "de", "fr", "pl", "ru"].map((name) => `dayjs/locale/${name}.js`),
             ...PLUGINS.map((name) => `dayjs/plugin/${name}.js`),
           ],
         },
@@ -55,6 +59,7 @@ export default defineConfig({
           name: "browser",
           include: ["test/browser/**/*.test.ts", "test/node/**/*.test.ts"],
           exclude: ["test/node/**/timezone.test.ts"],
+          testTimeout: TEST_TIMEOUT,
           browser: {
             enabled: true,
             headless: true,

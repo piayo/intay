@@ -1,5 +1,6 @@
 /** Day.js と Intay に同じ式を渡し、結果を並べて比べるページ。 */
 import { createIntay, type LocaleName } from "../src/index.js";
+import "../src/locale/ja.js";
 import { BASE, CATEGORIES, MORNING } from "./cases.js";
 import { attempt, codeOf, judge, show, type Outcome, type Status } from "./compare.js";
 import { dayjs, type Lib } from "./reference.js";

@@ -12,7 +12,7 @@ import {
 } from "./civil.js";
 import { format, offsetMinutesOf } from "./format.js";
 import { fromEpochMilliseconds, fromFields, orInvalid, type Fields } from "./input.js";
-import type { LocaleName } from "./types.js";
+import type { Locales } from "./locale/index.js";
 
 /**
  * 書式の部品。`[...]` のエスケープ、区切りの並び、トークンの順に試す。
@@ -119,8 +119,9 @@ export function parse(
   text: unknown,
   template: string,
   strict: boolean,
-  locale: LocaleName,
   zone: string,
+  locale: string,
+  locales?: Locales,
 ): Temporal.ZonedDateTime | number | null {
   const steps = stepsOf(template);
   // 文字列でない入力と、部品が 1 つもない書式は、不正な日時にする
@@ -148,13 +149,14 @@ export function parse(
       if (!strict) return ms;
       const civil = civilAt(ms, zone);
       if (civil !== undefined) {
-        return format(civil, civilOffsetMinutesOf(civil), template, locale) === text ? ms : null;
+        const written = format(civil, civilOffsetMinutesOf(civil), template, locale, locales);
+        return written === text ? ms : null;
       }
     }
     const zdt = fromFields(full, zone);
     remember(zdt.epochMilliseconds, zone);
     if (!strict) return zdt;
-    const written = format(zdt.toPlainDateTime(), offsetMinutesOf(zdt), template, locale);
+    const written = format(zdt.toPlainDateTime(), offsetMinutesOf(zdt), template, locale, locales);
     return written === text ? zdt : null;
   });
 }

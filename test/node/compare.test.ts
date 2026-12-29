@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { dayjs } from "../../example/reference.js";
 import intay from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 const METHODS = ["isBefore", "isAfter", "isSame", "isSameOrBefore", "isSameOrAfter"] as const;
 const UNITS = [
@@ -356,7 +357,7 @@ describe("比較の性質", () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   test("自分自身とは、どの単位でも同じ", () => {
     for (const ms of all) {

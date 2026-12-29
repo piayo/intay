@@ -40,6 +40,8 @@ export const CASES = [
   ["変換", "toDate", `base.toDate()`],
   ["変換", "toISOString", `base.toISOString()`],
   ["相対時間", "from", `base.from(other)`],
+  ["相対時間", "作ってすぐ fromNow（5 分前）", `d(NOW - 300_000).fromNow()`],
+  ["相対時間", "作ってすぐ fromNow（3 日前）", `d(NOW - 259_200_000).fromNow()`],
   ["期間", "生成と asHours", `d.duration(90, "minutes").asHours()`],
   ["期間", "humanize", `length.humanize()`],
   [
@@ -56,6 +58,7 @@ const UNCHECKED = new Set(["今の日時"]);
 const PRELUDE = `
   const MS = Date.UTC(2026, 11, 4, 6, 7, 9, 123);
   const DATE = new Date(MS);
+  const NOW = Date.now();
   const base = d("2026-12-04T15:07:09.123");
   const other = d("2026-09-01T08:00:00");
   const later = d("2027-01-15T00:00:00");

@@ -13,7 +13,7 @@ Day.js と同じ I/F を持つ日時ライブラリ。日時の計算は Tempora
 | Node.js | 26 以降 |
 | Safari | 27.3 以降 |
 
-これより古い版では動かない。iOS・iPadOS では、ほかのブラウザも Safari と同じエンジンで動くので、OS が 27.3 以降である必要がある。
+これより古い版では、日時を作るときにエラーを投げる（避け方は [docs/api.md §2](docs/api.md#ライブラリに組み込むとき)）。iOS・iPadOS では、ほかのブラウザも Safari と同じエンジンで動くので、OS が 27.3 以降である必要がある。
 
 ブラウザ向けにビルドするだけなら、ビルドに使う Node.js の版は問わない。
 
@@ -22,6 +22,20 @@ Day.js と同じ I/F を持つ日時ライブラリ。日時の計算は Tempora
 ```sh
 npm install @piayo/intay
 ```
+
+1.0 より前は、マイナーの版（0.3 → 0.4）で I/F を変えることがある。`^0.3.0` のような範囲に、0.4.0 は入らない。上げるときは、[CHANGELOG.md](CHANGELOG.md) を確かめる。
+
+### TypeScript の設定
+
+`target` か `lib` が `ES2025` 以降なら、設定は要らない（TypeScript 6 以降）。
+
+それより古いときは、`'Intl' has no exported member named 'DurationFormatOptions'` と出る。`tsconfig.json` の `lib` に `ES2025.Intl` を足す。
+
+```json
+{ "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable", "ES2025.Intl"] } }
+```
+
+`skipLibCheck` が `true` のときは要らない。TypeScript 5.9 以前では、`skipLibCheck` を `true` にする。
 
 ## 使い方
 
@@ -42,10 +56,11 @@ intay.duration(90, "minutes").asHours();                                  // 1.5
 
 ### 日本語で出す
 
-曜日・月の名前と相対時間の言葉は、既定では英語（`en`）。アプリの最初に `intay.locale("ja")` を 1 度呼ぶと、その後に作る日時が日本語になる。
+曜日・月の名前と相対時間の言葉は、既定では英語（`en`）。日本語のロケールは別のファイルにあるので、アプリの最初に import して、`intay.locale("ja")` を 1 度呼ぶ。その後に作る日時が日本語になる。
 
 ```ts
 import { intay } from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 
 intay.locale("ja");
 
@@ -53,8 +68,10 @@ intay("2026-12-04").format("YYYY年M月D日(dd)"); // "2026年12月4日(金)"
 intay("2026-12-01").from(intay("2026-12-04")); // "3日前"
 ```
 
-- 実行中に呼んでもよい。利用者が選んだ言語に合わせて切り替えられる
+- import するのは、アプリで 1 か所だけでよい。import しただけでは、既定は `en` のまま。import せずに `"ja"` を使うと、`TypeError` を投げる
+- `locale(name)` は、実行中に呼んでもよい。利用者が選んだ言語に合わせて切り替えられる
 - 1 か所だけ変えるなら、インスタンスの `locale()` を使う: `intay("2026-12-04").locale("en")`
+- `ja` と `en` のほかの言語は、規則を渡して足せる（[docs/api.md §13.2](docs/api.md#132-ロケールを足す)）
 - 設定をほかと分けたいときは、`createIntay()` で別の関数を作る（[docs/api.md §13.1](docs/api.md#131-createintayoptions)）
 
 ## Day.js からの移行
@@ -71,11 +88,12 @@ dayjs.locale("ja");
 
 // 後
 import dayjs from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 dayjs.locale("ja");
 ```
 
 - import の行: `"dayjs"` を `"@piayo/intay"` に変える
-- ロケールの import（`dayjs/locale/ja`）: 消す。`ja` と `en` は最初から入っている。`dayjs.locale("ja")` はそのまま
+- ロケールの import: `"dayjs/locale/ja"` を `"@piayo/intay/locale/ja"` に変える。`dayjs.locale("ja")` はそのまま
 - プラグインの import と `extend()`: 消す。必要な機能は最初から入っている
 - 型の `dayjs.Dayjs`: `dayjs.Intay` に書き換える
 

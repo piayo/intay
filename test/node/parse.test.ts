@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { dayjs } from "../../example/reference.js";
 import intay, { createIntay, Intay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 /** 型にない引数を渡すための形。 */
 const loose = intay as unknown as (...args: unknown[]) => Intay;

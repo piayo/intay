@@ -3,13 +3,18 @@
 // 入口ごとに 1 つのファイルにまとめて縮め、そのままの大きさと、gzip・brotli で圧縮した大きさを出す。
 import { brotliCompressSync, gzipSync } from "node:zlib";
 
-import { bundle, DAYJS_SAME_FEATURES, INTAY } from "./bundle.mjs";
+import { bundle, DAYJS_SAME_FEATURES, INTAY, INTAY_JA } from "./bundle.mjs";
 
 const ENTRIES = [
   {
-    name: "Intay",
+    name: "Intay（`en` だけ）",
+    code: [`export { intay as default } from ${INTAY};`],
+  },
+  {
+    name: "Intay（`ja` を読み込む）",
     code: [
       `import { createIntay } from ${INTAY};`,
+      `import ${INTAY_JA};`,
       `export default createIntay({ locale: "ja" });`,
     ],
   },

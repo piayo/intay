@@ -47,12 +47,13 @@ src/
 ├── relative.ts    # 相対時間の言い表し: 差を数える関数を受け取り、文字列にする（済）
 ├── duration.ts    # 期間: 生成・as*・部分・humanize・format・toLocaleString・add など（済）
 └── locale/        # ロケール表: 名前は Intl から作る。相対時間の文字列表は自前で持つ（済）
-    ├── index.ts   # 名前の表を作って持つ。ロケール名を確かめる
-    ├── ja.ts      # ja だけの規則と、相対時間の文字列表
+    ├── index.ts   # 名前の表を作って持つ。ロケール名と、足すロケールの規則を確かめる
+    ├── ja.ts      # 読み込むと ja を使えるようにする入口（@piayo/intay/locale/ja）。ja だけの規則と、相対時間の文字列表
     └── en.ts      # en だけの規則と、相対時間の文字列表
 ```
 
 - 依存の向き: `index → create → (instance, parse) → duration → (input, format, relative) → (civil, units, locale)`
+- `locale/ja` は、`index` からは読まない。利用者が読み込むと、`locale/index` に規則を入れる（[API-7](decisions/api.md#api-7-ja-を本体から分け読み込んで使う)）
 - `duration` は、日時（`instance`・`input`）に依存しない。`humanize` は `relative` に、固定の長さで数える関数を渡す
 - `instance` は、期間を足すために `duration` に依存する。期間の部分は、`duration.ts` が出す関数（`addendsOf`）を通して読む。公開の API には出さない
 - `duration` の `toLocaleString` は、`Intl.DurationFormat` をロケールとオプションの組ごとに持つ。上限は 50 個で、超えたら空にする（[BHV-11](decisions/behavior.md#bhv-11-期間の-tolocalestring)）
@@ -75,7 +76,7 @@ src/
 | 取得 | 欄は、整数で計算した時計の日時から読む（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）。できないときは、控えた `PlainDateTime` から読む。`ZonedDateTime` から読むより速い |
 | 書式 | テンプレートを 1 つの正規表現で置き換える。長いトークンから先に当てる。欄は、取得と同じところから読む。字句解析の結果はキャッシュしていない（遅いと計測で分かったら足す） |
 | 書式を指定した解析 | 書式を、数字を読むトークンと、読み飛ばす文字数の並びにしてから、入力に左から当てる。並びは、書式ごとに控える。厳密なときは、書式の出力と入力を比べる |
-| ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から 1 度だけ作る（[BHV-5](decisions/behavior.md#bhv-5-月名曜日午前午後は-intl-から作る)）。名前を出すトークンを初めて使ったときに作る |
+| ロケール表 | 月名・曜日・午前午後を、ロケールごとに `Intl.DateTimeFormat` から 1 度だけ作る（[BHV-5](decisions/behavior.md#bhv-5-月名曜日午前午後は-intl-から作る)）。名前を出すトークンを初めて使ったときに作る。足したロケールの規則は、関数と、それで作ったインスタンス・期間が持つ（[API-5](decisions/api.md#api-5-ロケールを関数ごとに足せるようにする)） |
 | 変換 | `toISOString()` は、エポックミリ秒から `Date` で作る。Temporal の `Instant` をミリ秒まで出した形と同じになる |
 | 不正な日時 | Temporal の例外は生成の段階で捕まえて、`null` にする。エポックミリ秒は `NaN` にする。以降の操作は、それを伝える |
 

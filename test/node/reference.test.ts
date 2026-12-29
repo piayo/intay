@@ -4,6 +4,7 @@ import { CATEGORIES } from "../../example/cases.js";
 import { attempt, codeOf, judge, show } from "../../example/compare.js";
 import { dayjs, type Lib } from "../../example/reference.js";
 import { createIntay } from "../../src/index.js";
+import "../../src/locale/ja.js";
 
 /** 実装が済んだ分類。ここにある分類は、すべての事例が一致しなければならない。 */
 const DONE: ReadonlySet<string> = new Set([

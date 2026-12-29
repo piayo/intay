@@ -8,7 +8,17 @@ export { Duration } from "./duration.js";
 export type { DurationParts } from "./duration.js";
 export { Intay } from "./instance.js";
 export type { IntayInput } from "./instance.js";
-export type { IntayOptions, LocaleName, OpUnitType, Unit, UnitType } from "./types.js";
+export type {
+  IntayOptions,
+  LocaleName,
+  LocaleRules,
+  OpUnitType,
+  RelativeTimeKey,
+  RelativeTimeRules,
+  RelativeTimeText,
+  Unit,
+  UnitType,
+} from "./types.js";
 
 /**
  * 既定のロケールが `en` の関数。`intay.locale(name)` で変えられる（API-4）。
