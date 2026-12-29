@@ -15,7 +15,7 @@ Intay は、Day.js と同じ I/F を持つ日時ライブラリ。内部は Temp
   - 0.2.1 は文書だけの版。動作環境に Safari 27.3 以降を足した（PLT-1）
   - 0.2.0 で、名前付きの export `intay` を足し（API-2）、`intay.locale("ja")` で既定のロケールを変えられるようにした（API-4）。利用者向けの文書は「import してすぐ使い、ロケールは 1 行で決める」形に直した
 - Phase 10（UTC・タイムゾーン。API-8・BHV-15）を実装した（2026-12-29。未公開）
-- 次の一手: 未公開の変更（[CHANGELOG.md](CHANGELOG.md)）を、次の版として出す。残っているタスクは [docs/task.md](docs/task.md) の 9（利用側の返事待ち）・11（iOS の実機待ち）・13・14（進めるかは決めていない）。版を出すときの手順は [CONTRIBUTING.md](CONTRIBUTING.md)
+- 次の一手: 未公開の変更（[CHANGELOG.md](CHANGELOG.md)）を、次の版として出す。[docs/task.md](docs/task.md) に、残っているタスクはない。版を出すときの手順は [CONTRIBUTING.md](CONTRIBUTING.md)
   - パッケージの名前は `@piayo/intay`（PLT-4）。import も `"@piayo/intay"` と書く
 - 性能の改善（2026-12-08）: 調査と実験のうえ、段 1〜4 を `src/` に入れた（BHV-12・BHV-13）。測った 3 つの環境で、Day.js の 3 倍を超える操作はなくなった。🟡 が 1 件残る（`Z` で終わる文字列からの生成。Node.js と Chromium で 1.4〜1.5 倍）。結果・試した案・次の候補は [docs/performance.md](docs/performance.md) にある
 - 実装済みの API は、[docs/api.md](docs/api.md) で「未実装」の印が付いていないもの

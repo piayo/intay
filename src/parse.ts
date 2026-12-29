@@ -1,7 +1,7 @@
 /**
  * 書式を指定して文字列を読む（BHV-6）。
  *
- * 書式を、数字を読むトークンと、読み飛ばす文字数に分ける。入力は左から順に当てる。
+ * 書式を、数字か午前午後を読むトークンと、読み飛ばす文字数に分ける。入力は左から順に当てる。
  * 厳密なときは、読んだ日時を同じ書式で出し直して、入力と一致するかを確かめる。
  */
 import {
@@ -12,7 +12,7 @@ import {
 } from "./civil.js";
 import { format, offsetMinutesOf } from "./format.js";
 import { fromEpochMilliseconds, fromFields, orInvalid, type Fields } from "./input.js";
-import type { Locales } from "./locale/index.js";
+import { namesOf, type Locales } from "./locale/index.js";
 
 /**
  * 書式の部品。`[...]` のエスケープ、区切りの並び、トークンの順に試す。
@@ -30,12 +30,15 @@ const TWO = /\d\d/;
 /** 読めるトークン。ほかのトークンは `TypeError` にする。 */
 const READERS: ReadonlyMap<string, Reader> = new Map<string, Reader>([
   ["YYYY", [/\d{4}/, "year"]],
+  ["YY", [TWO, "year"]],
   ["M", [ONE_OR_TWO, "month"]],
   ["MM", [TWO, "month"]],
   ["D", [ONE_OR_TWO, "day"]],
   ["DD", [TWO, "day"]],
   ["H", [ONE_OR_TWO, "hour"]],
   ["HH", [ONE_OR_TWO, "hour"]],
+  ["h", [ONE_OR_TWO, "hour"]],
+  ["hh", [ONE_OR_TWO, "hour"]],
   ["m", [ONE_OR_TWO, "minute"]],
   ["mm", [ONE_OR_TWO, "minute"]],
   ["s", [ONE_OR_TWO, "second"]],
@@ -43,14 +46,21 @@ const READERS: ReadonlyMap<string, Reader> = new Map<string, Reader>([
   ["SSS", [/\d{3}/, "millisecond"]],
 ]);
 
-/** 数字を読むトークンか、読み飛ばす文字数。 */
-type Step = Reader | number;
+/** 午前午後の名前を読むトークン（`A`・`a`）。 */
+const MERIDIEM = "meridiem";
+
+/** 数字を読むトークンか、午前午後か、読み飛ばす文字数。 */
+type Step = Reader | typeof MERIDIEM | number;
 
 function compile(template: string): Step[] {
   const steps: Step[] = [];
   for (const [, escaped, separator, token] of template.matchAll(PARTS)) {
     if (token === undefined) {
       steps.push((escaped ?? separator ?? "").length);
+      continue;
+    }
+    if (token === "A" || token === "a") {
+      steps.push(MERIDIEM);
       continue;
     }
     const reader = READERS.get(token);
@@ -78,15 +88,41 @@ function stepsOf(template: string): readonly Step[] {
   return steps;
 }
 
+/** 2 桁の年を 4 桁にする。69〜99 は 1900 年代、00〜68 は 2000 年代。 */
+const fullYear = (year: number): number => year + (year > 68 ? 1900 : 2000);
+
+/** 午前か午後の名前を、`position` から後ろで探す。大文字と小文字は区別しない。 */
+function findMeridiem(
+  text: string,
+  position: number,
+  names: readonly string[],
+): { start: number; end: number; afternoon: boolean } | null {
+  const lower = text.toLowerCase();
+  let found: { start: number; end: number; afternoon: boolean } | null = null;
+  for (const [index, name] of names.entries()) {
+    const start = name === "" ? -1 : lower.indexOf(name.toLowerCase(), position);
+    if (start >= 0 && (found === null || start < found.start)) {
+      found = { start, end: start + name.length, afternoon: index === 1 };
+    }
+  }
+  return found;
+}
+
 /**
  * 入力から欄を読む。読めないトークンがあれば `null`。
  *
- * - トークンは、今の位置から後ろで最初に合う数字を読む。読んだ数字は、入力から取り除く
+ * - トークンは、今の位置から後ろで最初に合う数字か、午前午後の名前を読む。読んだものは、入力から取り除く
  * - 区切りとエスケープは、中身を比べずに、その文字数だけ位置を進める
  * - 最後のトークンより後ろに残った文字は、見ない
  */
-function read(text: string, steps: readonly Step[]): Partial<Record<Field, number>> | null {
+function read(
+  text: string,
+  steps: readonly Step[],
+  locale: string,
+  locales?: Locales,
+): Partial<Record<Field, number>> | null {
   const fields: Partial<Record<Field, number>> = {};
+  let afternoon: boolean | undefined;
   let rest = text;
   let position = 0;
   for (const step of steps) {
@@ -94,11 +130,23 @@ function read(text: string, steps: readonly Step[]): Partial<Record<Field, numbe
       position += step;
       continue;
     }
+    if (step === MERIDIEM) {
+      const found = findMeridiem(rest, position, namesOf(locale, locales).meridiem);
+      if (found === null) return null;
+      afternoon = found.afternoon;
+      rest = rest.slice(0, found.start) + rest.slice(found.end);
+      continue;
+    }
     const [pattern, field] = step;
     const digits = pattern.exec(rest.slice(position))?.[0];
     if (digits === undefined) return null;
-    fields[field] = Number(digits);
+    fields[field] = pattern === TWO && field === "year" ? fullYear(Number(digits)) : Number(digits);
     rest = rest.replace(digits, "");
+  }
+  // 午前の 12 時は 0 時、午後の 1〜11 時は 13〜23 時。24 時間の時（13 時など）は、そのまま
+  if (fields.hour !== undefined && afternoon !== undefined) {
+    if (afternoon && fields.hour < 12) fields.hour += 12;
+    else if (!afternoon && fields.hour === 12) fields.hour = 0;
   }
   return fields;
 }
@@ -126,7 +174,7 @@ export function parse(
   const steps = stepsOf(template);
   // 文字列でない入力と、部品が 1 つもない書式は、不正な日時にする
   if (typeof text !== "string" || steps.length === 0) return null;
-  const fields = read(text, steps);
+  const fields = read(text, steps, locale, locales);
   if (fields === null) return null;
 
   return orInvalid(() => {

@@ -55,7 +55,7 @@ describe("トークン", () => {
     expect(read("2026年12月04日", "YYYY年MM月DD日")).toBe("2026-12-04 00:00:00.000");
   });
 
-  test.each(["YY-MM-DD", "MMM D, YYYY", "MMMM", "h:mm A", "hh:mm a", "YYYY-MM-DD Z", "ZZ"])(
+  test.each(["MMM D, YYYY", "MMMM", "YYYY-MM-DD Z", "ZZ"])(
     "読めないトークン %s は TypeError",
     (template) => {
       expect(() => intay("2026-12-04", template)).toThrow(TypeError);
@@ -70,6 +70,89 @@ describe("トークン", () => {
       expect(() => loose(null, template)).toThrow(TypeError);
     },
   );
+});
+
+describe("2 桁の年と 12 時間の時", () => {
+  const ja = createIntay({ locale: "ja" });
+
+  test("YY は、69 からが 1900 年代、68 までが 2000 年代", () => {
+    expect(read("26-12-04", "YY-MM-DD")).toBe("2026-12-04 00:00:00.000");
+    expect(read("68/01/02", "YY/MM/DD", true)).toBe("2068-01-02 00:00:00.000");
+    expect(read("69/01/02", "YY/MM/DD", true)).toBe("1969-01-02 00:00:00.000");
+    expect(read("00/01/02", "YY/MM/DD", true)).toBe("2000-01-02 00:00:00.000");
+    expect(read("6-12-04", "YY-MM-DD")).toBe("Invalid Date");
+  });
+
+  test("h・hh は 1〜2 桁の時。A・a があれば、24 時間の時にする", () => {
+    const hour = (text: string, template: string, strict = false) =>
+      intay(text, template, strict).hour();
+    for (const [text, expected] of [
+      ["12:05 AM", 0],
+      ["1:05 AM", 1],
+      ["11:05 AM", 11],
+      ["12:05 PM", 12],
+      ["1:05 PM", 13],
+      ["11:05 PM", 23],
+    ] as const) {
+      expect(hour(text, "h:mm A", true), text).toBe(expected);
+      expect(hour(text.toLowerCase(), "h:mm a", true), text).toBe(expected);
+    }
+    expect(hour("03:05", "hh:mm", true)).toBe(3);
+    // 24 時間の時は、厳密でなければそのまま読む
+    expect(hour("15:05", "hh:mm")).toBe(15);
+    expect(hour("15:05 PM", "h:mm A")).toBe(15);
+    expect(hour("15:05 PM", "h:mm A", true)).toBeNaN();
+    expect(hour("PM", "A")).toBe(0);
+  });
+
+  test("A は、書式のどこにあってもよい。ロケールの名前で読む", () => {
+    const text = "2026年12月4日 午後3時07分";
+    const template = "YYYY年M月D日 Ah時mm分";
+    expect(ja(text, template).format(FULL)).toBe("2026-12-04 15:07:00.000");
+    expect(ja(text, template, true).format(FULL)).toBe("2026-12-04 15:07:00.000");
+    expect(ja("3:05 PM", "h:mm A").isValid()).toBe(false);
+    expect(read("3:05 午後", "h:mm A")).toBe("Invalid Date");
+    expect(intay.tz("12/04/26 3:05 PM", "MM/DD/YY h:mm A", "Asia/Tokyo").format()).toBe(
+      "2026-12-04T15:05:00+09:00",
+    );
+  });
+
+  test("大文字と小文字は、厳密なときだけ区別する。午前午後がなければ、不正な日時", () => {
+    expect(intay("3:05 pm", "h:mm A").hour()).toBe(15);
+    expect(intay("3:05 PM", "h:mm a").hour()).toBe(15);
+    expect(intay("3:05 pm", "h:mm A", true).isValid()).toBe(false);
+    for (const text of ["3:05", "3:05 xx", "3:05 P"]) {
+      expect(intay(text, "h:mm A").isValid(), text).toBe(false);
+    }
+  });
+
+  test("書式にした文字列を、厳密に読み戻せる。Day.js が読めるものは、同じ結果", () => {
+    const templates = [
+      "YYYY-MM-DD hh:mm:ss A",
+      "YY/M/D h:mm a",
+      "A hh:mm YYYY-MM-DD",
+      "YYYY-MM-DD Ah:mm",
+      "YYYY年M月D日 A h時m分",
+    ];
+    for (const locale of ["ja", "en"] as const) {
+      const create = createIntay({ locale });
+      for (const template of templates) {
+        for (let hour = 0; hour < 24; hour += 1) {
+          const source = create(new Date(2026, 6, hour + 1, hour, 7));
+          const text = source.format(template);
+          expect(create(text, template, true).valueOf(), text).toBe(source.valueOf());
+          const expected = dayjs(text, template, locale, true);
+          if (expected.isValid()) expect(expected.valueOf(), text).toBe(source.valueOf());
+        }
+      }
+    }
+  });
+});
+
+test("Day.js は、ja の午後を午前として読む（Intay は午後として読む）", () => {
+  const [text, template] = ["2026-12-04 03:07 午後", "YYYY-MM-DD hh:mm A"];
+  expect(dayjs(text, template, "ja").hour()).toBe(3);
+  expect(createIntay({ locale: "ja" })(text, template).hour()).toBe(15);
 });
 
 describe("書式にない欄", () => {
@@ -291,7 +374,7 @@ describe("Day.js との比較", () => {
     };
   }
 
-  const TOKENS = ["YYYY", "M", "MM", "D", "DD", "H", "HH", "m", "mm", "s", "ss", "SSS"];
+  const TOKENS = "YYYY YY M MM D DD H HH h hh m mm s ss SSS".split(" ");
   /** 区切り、エスケープ、トークンでない文字。 */
   const BETWEEN = [
     "-",
@@ -396,6 +479,8 @@ describe("Day.js との比較", () => {
         if (next(3) === 0) return pick(TEMPLATES);
         let text = pick(TOKENS);
         for (let i = next(5); i > 0; i -= 1) text += pick(BETWEEN) + pick(TOKENS);
+        // `MM` と `M` が隣り合うと、読めないトークン `MMM` になる
+        text = text.replace(/M{3,}/g, "MM");
         return next(6) === 0 ? text + pick(BETWEEN) : text;
       };
       /** 書式どおりの文字列を作り、1 文字だけ崩す。 */

@@ -139,9 +139,18 @@ export const CATEGORIES: readonly Category[] = [
         (d) => d("0099-06-15", "YYYY-MM-DD", true).isValid(),
         "年が 0001〜0099 でも、書いてある年にする（Day.js は不正な日時）",
       ),
+      c((d) => d("26-12-04", "YY-MM-DD").format("YYYY-MM-DD")),
+      c((d) => d("69-12-04", "YY-MM-DD", true).format("YYYY-MM-DD"), "69 からは 1900 年代"),
+      c((d) => d("03:05", "hh:mm", true).format("HH:mm")),
+      c((d) => d(d(MORNING).format("YYYY-MM-DD hh:mm A"), "YYYY-MM-DD hh:mm A").format("HH:mm")),
+      c((d) => d(d(MORNING).format("YYYY-MM-DD h:mm a"), "YYYY-MM-DD h:mm a").format("HH:mm")),
       differs(
-        (d) => d("26-12-04", "YY-MM-DD").format("YYYY-MM-DD"),
-        "解析で読むのは数字のトークンの一部だけ。ほかは TypeError",
+        (d) => d("3:05 xx", "h:mm A").isValid(),
+        "午前午後の名前がなければ、不正な日時（Day.js は黙って読む）",
+      ),
+      differs(
+        (d) => d(d(BASE).format("YYYY年M月D日 A h時"), "YYYY年M月D日 A h時").hour() === 15,
+        "A の前にトークンでない文字があっても読む（Day.js は午後を見落とす）",
       ),
       differs(
         (d) => d("Dec 4, 2026", "MMM D, YYYY").format("YYYY-MM-DD"),

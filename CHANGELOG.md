@@ -11,8 +11,9 @@
   - インスタンス: `utc()`・`local()`・`isUTC()`・`utcOffset()`・`tz()`・`offsetName()`
   - 型 `IntayTimezone` を足した
   - Day.js と違うところは [docs/compatibility.md](docs/compatibility.md) にある。主な違いは、夏時間をまたぐ計算でオフセットも変わること
+- 書式を指定した解析で、`YY`・`h`・`hh`・`A`・`a` を読めるようにした（[docs/api.md §9.2](docs/api.md#92-書式を指定した解析)）。これまでは `TypeError` だった
 - 日と週の `diff()` を、Node.js で約 3 倍速くした。結果は変わらない
-- バンドルが gzip で約 0.9 kB 増えた
+- バンドルが gzip で約 1.2 kB 増えた
 
 ## 0.4.0（2026-12-29）
 
