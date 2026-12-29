@@ -4,7 +4,7 @@
 
 ## 1. 内部表現
 
-- インスタンスは、ローカルのタイムゾーンの `Temporal.ZonedDateTime` 1 つと、ロケールを表す。不正な日時は `null`（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
+- インスタンスは、ローカルか、指定したタイムゾーン（[BHV-15](decisions/behavior.md#bhv-15-指定したタイムゾーンでの計算)）の `Temporal.ZonedDateTime` 1 つと、ロケールを表す。不正な日時は `null`（[BHV-2](decisions/behavior.md#bhv-2-日時はローカルのタイムゾーンの-zoneddatetime-で持つ)）
 - 実際に必ず持つのは、エポックミリ秒とロケールだけ。Temporal のオブジェクトは、要るときに作って控える（[BHV-12](decisions/behavior.md#bhv-12-temporal-のオブジェクトは要るときに作り作ったものは控える)）
   - `ZonedDateTime`: 初めて要るときに作る。エポックミリ秒だけで決まる操作では、作らない
   - `PlainDateTime`: 欄を初めて読むときに、`ZonedDateTime` から作る。整数で計算できないときの欄は、ここから読む
@@ -25,7 +25,7 @@
 | `Date` / 数値 | エポックミリ秒として持つ。数値の小数は切り捨てる。表せない値は不正 |
 | オフセット付きの文字列 | その時点のエポックミリ秒として持つ。よくある形（`…:ss` か `…:ss.SSS` に、`Z` か `±HH:mm`）は整数の計算で読み（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）、ほかは `Instant` として読む |
 | オフセットなしの文字列 | 欄から、整数の計算でエポックミリ秒にする（[BHV-13](decisions/behavior.md#bhv-13-暦の計算はtemporal-と同じ結果になると言えるときだけ整数で行う)）。できないときは、欄から `PlainDateTime` を作り、ローカルの `ZonedDateTime` にする。範囲外の値があるときは、1 月 1 日 0 時の `PlainDateTime` に各欄を足す（[BHV-3](decisions/behavior.md#bhv-3-文字列は決まった形だけを読む)） |
-| インスタンス | 同じ日時とロケール |
+| インスタンス | 同じ日時とロケールとタイムゾーン |
 | `toDate()` を持つオブジェクト | 返された `Date` と同じ（[BHV-14](decisions/behavior.md#bhv-14-todate-を持つオブジェクトを入力に受ける)） |
 | 文字列と書式 | 書式に従って欄を読み、ない欄を今日の日付から補ってから、オフセットなしの文字列と同じ手順で時点にする（[BHV-6](decisions/behavior.md#bhv-6-書式を指定した解析の規則)） |
 
@@ -43,6 +43,7 @@ src/
 ├── units.ts       # 単位名の正規化（済）
 ├── format.ts      # 書式テンプレートの出力（済）
 ├── civil.ts       # 暦の計算を整数で行う近道: オフセットが変わらない区間の控えと、その中の計算（済）
+├── zone.ts        # 指定したタイムゾーンの名前とオフセットを確かめる。英語の名前（済）
 ├── parse.ts       # 書式を指定した解析（済）
 ├── relative.ts    # 相対時間の言い表し: 差を数える関数を受け取り、文字列にする（済）
 ├── duration.ts    # 期間: 生成・as*・部分・humanize・format・toLocaleString・add など（済）

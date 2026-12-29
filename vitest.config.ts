@@ -16,6 +16,8 @@ const PLUGINS = [
   "isSameOrAfter",
   "isSameOrBefore",
   "relativeTime",
+  "timezone",
+  "utc",
 ];
 
 /** 1 つのテストの上限。数万通りを比べるテストは、CI では手元の何倍もかかる。 */

@@ -44,6 +44,7 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 - 使っている型
 - 書式文字列と、書式を指定した解析の書式（解析では、書式の配列や、3 番目の引数のロケール名を渡していないかも見る）
 - 使っているメソッドと単位（単位は、大文字や、`add`・`diff` に渡す `"D"`・`"date"` のような書き方がないかも見る）
+- `utc`・`timezone` を使っているなら、夏時間をまたぐ計算、オフセット付きの文字列を `tz()` に渡す箇所、タイムゾーンが違う日時どうしの `diff`、`utcOffset()` に渡す文字列（どれも結果が違う。`compatibility.md`）
 - `isBetween` の 4 番目の引数（`"()"`・`"[]"`・`"[)"`・`"(]"` のほかは使えない）
 - `duration()` に渡している値（ISO 8601 の文字列は使えない。オブジェクトのキーは複数形だけ）と、`humanize()` の結果に頼っている箇所（Intay は現在時刻を見ないので、月と年の境にある長さで結果が違うことがある）
 - 関数に渡している文字列の形（`"Dec 4 2026"` のような ISO 8601 でない形や、`Date#toString()` の結果を渡していないか）
@@ -59,7 +60,7 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 | 書き換える | プラグイン、ロケールの設定、型の名前空間 | 手順 4・5 |
 | 結果が変わる | `compatibility.md` の「I/F の違い」に当たる呼び出し（読めない形の文字列、表にない単位の名前など） | 場所と違いを利用者に報告し、直し方を確かめてから手順 5 で直す |
 | 公開 I/F が変わる | プラグインの再 export（Intay にプラグインの実体はない）、公開の関数と型に出ている Day.js のインスタンス（受け取る側は、Intay の関数に渡せばそのまま読める。返す側は Intay のインスタンスに変わる）、外から受け取る書式文字列と日時の文字列 | 影響を受ける利用側と違いを利用者に報告し、進め方を確かめる |
-| 移行できない | `utc`・`timezone`・`weekOfYear` などの範囲の外のプラグイン、「未実装」の API、`ja`・`en` の文字列の上書き、書式・解析の範囲の外のトークン、解析に渡す書式の配列とロケール名の引数、`diff` に渡す `"quarter"`、`duration()` に渡す ISO 8601 の文字列 | **ここで止める** |
+| 移行できない | `weekOfYear`・`quarterOfYear` などの範囲の外のプラグイン、「未実装」の API、`ja`・`en` の文字列の上書き、書式・解析の範囲の外のトークン、解析に渡す書式の配列とロケール名の引数、`duration()` に渡す ISO 8601 の文字列 | **ここで止める** |
 
 移行できない項目が 1 つでもあれば、書き換えを始めない。場所（ファイルと行）と理由を一覧にして利用者に報告し、進め方を聞く。代わりの実装を勝手に作らない。
 
@@ -102,21 +103,24 @@ export default dayjs;
 |---|---|
 | `Dayjs` | `Intay` |
 | `ConfigType` | `IntayInput` |
-| `UnitType`・`OpUnitType` | 同じ名前 |
+| `UnitType`・`OpUnitType`・`QUnitType` | 同じ名前 |
 | `ManipulateType` | `OpUnitType` |
 | 期間のプラグインの `Duration` | `Duration` |
-| `QUnitType`・`OptionType`・`PluginFunc` | ない。使っていれば、手順 3 の「移行できない」として扱う |
+| `OptionType`・`PluginFunc` | ない。使っていれば、手順 3 の「移行できない」として扱う |
 
 ### 5. 置き換える
 
 | Day.js | Intay |
 |---|---|
 | `import dayjs from "dayjs"` | 手順 4 で決めた先から import する（`"@piayo/intay"` か、作ったモジュール） |
-| `import x from "dayjs/plugin/..."` と `dayjs.extend(x)` | 消す。`customParseFormat`・`isBetween`・`isSameOrAfter`・`isSameOrBefore`・`relativeTime`・`duration` は本体に入っている |
+| `import x from "dayjs/plugin/..."` と `dayjs.extend(x)` | 消す。`customParseFormat`・`isBetween`・`isSameOrAfter`・`isSameOrBefore`・`relativeTime`・`duration`・`utc`・`timezone` は本体に入っている |
 | `import "dayjs/locale/ja"` | `import "@piayo/intay/locale/ja"` に変える。`en` は最初から入っているので、import は消す。ほかの言語は、`createIntay()` の `locales` で足す |
 | `dayjs.locale("ja")`（設定・実行中の切り替え）と `dayjs.locale()`（取得） | そのまま |
 | `dayjs.locale(name, object)`（ロケールの登録・上書き） | `ja`・`en` 以外の登録は、`createIntay()` の `locales` に書き換える（`api.md` の §13.2）。`ja`・`en` の上書きは使えない。手順 3 の「移行できない」として扱う |
-| `dayjs.duration(...)` | そのまま |
+| `dayjs.duration(...)`・`dayjs.unix(...)` | そのまま |
+| `dayjs.isDayjs(value)` | `isIntay(value)` に変える |
+| `dayjs(input, { locale })` | `dayjs(input).locale(name)` に変える |
+| `startOf(unit, false)` | `endOf(unit)` に変える |
 
 - `package.json` の依存に `@piayo/intay` を足す
 - `dayjs` を `peerDependencies` に置いているライブラリなら、その扱いを利用者に確かめる。利用者側のプロジェクトにも影響する

@@ -23,7 +23,7 @@ const ENTRIES = [
     code: [`import dayjs from "dayjs/esm";`, `export default dayjs;`],
   },
   {
-    name: "Day.js（ja と、同じ機能のプラグイン 6 つ）",
+    name: "Day.js（ja と、同じ機能のプラグイン 8 つ）",
     code: [...DAYJS_SAME_FEATURES, `export default dayjs;`],
   },
 ];

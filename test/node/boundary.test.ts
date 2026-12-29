@@ -146,6 +146,24 @@ describe("startOf・endOf の性質", () => {
   });
 });
 
+describe("startOf の 2 番目の引数", () => {
+  const loose = (d: unknown) =>
+    d as { startOf(unit: string, start?: unknown): { valueOf(): number } };
+
+  test("偽の値は TypeError。黙って最初の時点を返さない", () => {
+    for (const value of [false, null, 0, ""]) {
+      expect(() => loose(base).startOf("month", value), String(value)).toThrow(TypeError);
+    }
+    expect(() => loose(intay(null)).startOf("month", false)).toThrow(TypeError);
+  });
+
+  test("true と undefined は、省いたときと同じ", () => {
+    for (const value of [true, undefined]) {
+      expect(loose(base).startOf("month", value).valueOf()).toBe(base.startOf("month").valueOf());
+    }
+  });
+});
+
 describe("startOf・endOf: 夏時間（America/New_York）", () => {
   const newYork = Temporal.Now.timeZoneId() === "America/New_York";
 

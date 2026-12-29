@@ -54,6 +54,17 @@ intay.duration(90, "minutes").asHours();                                  // 1.5
 
 全 API は [docs/api.md](docs/api.md)。
 
+### UTC とタイムゾーン
+
+```ts
+import { intay } from "@piayo/intay";
+
+intay.utc("2026-12-04 10:00").format();                    // "2026-12-04T10:00:00Z"
+intay.tz("2026-12-04 10:00", "America/New_York").format(); // "2026-12-04T10:00:00-05:00"
+```
+
+夏時間をまたぐ計算も、そのタイムゾーンの規則で行う。詳しくは [docs/api.md §17](docs/api.md#17-utc-とタイムゾーン)。
+
 ### 日本語で出す
 
 曜日・月の名前と相対時間の言葉は、既定では英語（`en`）。日本語のロケールは別のファイルにあるので、アプリの最初に import して、`intay.locale("ja")` を 1 度呼ぶ。その後に作る日時が日本語になる。

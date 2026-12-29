@@ -103,7 +103,7 @@ describe("diff", () => {
     const loose = intay("2026-12-04") as unknown as {
       diff(other: unknown, unit: string): number;
     };
-    for (const unit of ["foo", "DAYS", "quarter", "Q", ""]) {
+    for (const unit of ["foo", "DAYS", "Quarter", "q", "QUARTERS", ""]) {
       expect(() => loose.diff("2026-12-01", unit), unit).toThrow(TypeError);
       expect(() => loose.diff(null, unit), unit).toThrow(TypeError);
       expect(() => (intay(null) as unknown as typeof loose).diff("2026-12-01", unit)).toThrow(
@@ -158,6 +158,39 @@ describe("diff: 月と年", () => {
     expect(intay("2026-12-04").diff("2024-02-29", "year", true)).toBe(
       intay("2026-12-04").diff("2024-02-29", "month", true) / 12,
     );
+  });
+
+  test("四半期は、月の 3 分の 1", () => {
+    const a = intay("2026-12-04");
+    for (const unit of ["quarter", "quarters", "Q"] as const) {
+      expect(a.diff("2026-06-04", unit), unit).toBe(2);
+      expect(a.diff("2026-06-05", unit), unit).toBe(1);
+      expect(intay("2026-06-04").diff(a, unit), unit).toBe(-2);
+      expect(a.diff("2026-10-04", unit, true), unit).toBe(2 / 3);
+      expect(Object.is(intay("2026-10-04").diff(a, unit), 0), unit).toBe(true);
+      expect(intay(null).diff(a, unit), unit).toBeNaN();
+      expect(a.diff(null, unit), unit).toBeNaN();
+    }
+  });
+
+  test("四半期の差は、参照実装と一致する", () => {
+    const texts = [
+      "2024-02-29",
+      "2025-12-31",
+      "2026-01-31 23:59",
+      "2026-05-30",
+      "2026-12-04 15:07",
+    ];
+    for (const x of texts) {
+      for (const y of texts) {
+        for (const float of [false, true]) {
+          const expected = dayjs(x).diff(dayjs(y), "quarter", float);
+          expect(intay(x).diff(y, "quarter", float), `${x} ${y} ${float}`).toBe(
+            expected === 0 ? 0 : expected,
+          );
+        }
+      }
+    }
   });
 
   test("add と対になる: 月か年を足した日時との差は、足した数になる", () => {

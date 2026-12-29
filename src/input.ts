@@ -244,9 +244,9 @@ export function toValue(input: unknown, zone?: string): Temporal.ZonedDateTime |
   return orInvalid(() => readText(input, zone));
 }
 
-/** インスタンス以外の入力を、日時のオブジェクトにする。 */
-export function toZoned(input: unknown): Temporal.ZonedDateTime | null {
+/** インスタンス以外の入力を、タイムゾーン `zone` の日時のオブジェクトにする。 */
+export function toZoned(input: unknown, zone: string): Temporal.ZonedDateTime | null {
   const value = toValue(input);
-  if (typeof value !== "number") return value;
-  return Number.isNaN(value) ? null : fromEpochMilliseconds(value, Temporal.Now.timeZoneId());
+  if (typeof value !== "number") return value === null ? null : value.withTimeZone(zone);
+  return Number.isNaN(value) ? null : fromEpochMilliseconds(value, zone);
 }
