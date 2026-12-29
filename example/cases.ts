@@ -73,6 +73,12 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(new Date(0)).valueOf()),
       c((d) => d(new Date(Number.NaN)).isValid()),
       c((d) => d(0).valueOf()),
+      c((d) => d.unix(1764824829).valueOf(), "エポック秒"),
+      c((d) => d.unix(1.5).valueOf()),
+      differs(
+        (d) => d(BASE, { locale: "en" }).locale(),
+        "設定のオブジェクトは受けない。TypeError。locale() で決める",
+      ),
       c((d) => d(1764824829123).format("YYYY-MM-DD HH:mm:ss.SSS")),
       c((d) => d(d("2026-12-04")).format("YYYY-MM-DD")),
       c((d) => d(d(null)).isValid()),
@@ -326,6 +332,21 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d(BASE).endOf("millisecond").format("HH:mm:ss.SSS")),
       c((d) => d(null).startOf("day").isValid()),
       c((d) => d(null).endOf("month").isValid()),
+      differs(
+        (d) =>
+          (d(BASE).startOf as (unit: string, start: boolean) => ReturnType<Lib>)(
+            "month",
+            false,
+          ).format(),
+        "2 番目の引数は受けない。TypeError（Day.js は endOf と同じ）",
+      ),
+      differs(
+        (d) =>
+          d(BASE)
+            .startOf(undefined as unknown as "day")
+            .format(),
+        "単位は省けない。TypeError（Day.js は何もしない）",
+      ),
     ],
   },
   {
@@ -440,10 +461,8 @@ export const CATEGORIES: readonly Category[] = [
         (d) => d("2026-12-04").diff(d("2026-12-01"), "DAYS" as "days"),
         "一覧にない単位は TypeError（Day.js は大文字も受ける）",
       ),
-      differs(
-        (d) => d("2026-12-04").diff(d("2026-06-04"), "quarter"),
-        "四半期は範囲の外。TypeError",
-      ),
+      c((d) => d("2026-12-04").diff(d("2026-06-04"), "quarter"), "四半期は月の 3 分の 1"),
+      c((d) => d("2026-12-04").diff(d("2026-10-04"), "Q", true)),
     ],
   },
   {

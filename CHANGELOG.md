@@ -12,6 +12,9 @@
   - 型 `IntayTimezone` を足した
   - Day.js と違うところは [docs/compatibility.md](docs/compatibility.md) にある。主な違いは、夏時間をまたぐ計算でオフセットも変わること
 - 書式を指定した解析で、`YY`・`h`・`hh`・`A`・`a` を読めるようにした（[docs/api.md §9.2](docs/api.md#92-書式を指定した解析)）。これまでは `TypeError` だった
+- 関数 `intay.unix(seconds)`・`intay.isIntay(value)` を足した（[docs/api.md §3](docs/api.md#3-生成)）
+- `diff()` で、四半期（`quarter`・`quarters`・`Q`）を数えられるようにした（[docs/api.md §8](docs/api.md#8-差分)）。型 `QUnitType` を足した
+- `startOf(unit, false)` を `TypeError` にした。これまでは 2 番目の引数を黙って無視し、その単位の最初の時点を返していた（型ではエラー）。最後の時点には `endOf` を使う
 - 日と週の `diff()` を、Node.js で約 3 倍速くした。結果は変わらない
 - バンドルが gzip で約 1.2 kB 増えた
 

@@ -104,6 +104,17 @@ intay("2026-12-04T10:20:30Z").hour();  // 19
 intay("abc").isValid();                // false
 ```
 
+| 関数 | 結果 |
+|---|---|
+| `intay.unix(seconds)` | エポック秒の時点のインスタンス。小数も渡せる。ミリ秒より下は切り捨てる |
+| `intay.isIntay(value)` | 値がインスタンスなら `true`。不正な日時でも `true` |
+
+```ts
+intay.unix(1764824829).valueOf();  // 1764824829000
+intay.isIntay(intay());            // true
+intay.isIntay(new Date());         // false
+```
+
 ### 3.1 文字列の読み方
 
 **オフセットのない文字列**は、ローカル時刻として読む。
@@ -187,6 +198,7 @@ intay("2026-12-04").subtract(intay.duration(90, "minutes")).format("HH:mm");    
 - `startOf` は、その単位の最初の時点を返す
 - `endOf` は、その単位の最後の時点を返す。次の単位が始まる 1 ミリ秒前で、時刻は `.999` で終わる
 - `week` は日曜から始まり、土曜で終わる
+- 単位は省けない。`startOf(unit, false)` の形も受けない（`TypeError`）。最後の時点には `endOf` を使う
 - 夏時間で 0 時が存在しない日は、存在する最初の時刻から始まる
 
 ```ts
@@ -244,7 +256,7 @@ intay("2026-12-04").isBetween("2026-12-04", "2026-12-05", "day", "[]");  // true
 `diff(other?, unit?, float?)`。`this - other` を、単位で数える。
 
 - `other` には、[生成](#3-生成)と同じ入力を渡せる。省くと現在時刻
-- 単位を省くか `null` を渡すと、ミリ秒
+- 単位は [§14](#14-単位) のものと、四半期（`quarter`・`quarters`・`Q`）。省くか `null` を渡すと、ミリ秒
 - 0 の方向へ切り捨てた整数を返す。`float` に `true` を渡すと、端数も返す
 - 不正な日時が絡むと、`NaN`
 
@@ -260,7 +272,7 @@ intay("2026-12-04 10:00").diff("2026-12-04 08:30", "minute");     // 90
 
 | 単位 | 数え方 |
 |---|---|
-| 年・月 | 暦で数える。年は、月の差の 12 分の 1 |
+| 年・四半期・月 | 暦で数える。年は月の差の 12 分の 1、四半期は 3 分の 1 |
 | 週・日 | 時計の時刻の差で数える。夏時間で 23 時間や 25 時間になる日も、1 日は 1 |
 | 時・分・秒・ミリ秒 | 経過時間で数える |
 
@@ -274,6 +286,7 @@ intay("2026-12-04").diff("2026-10-04", "month");        // 2
 intay("2026-02-28").diff("2026-01-31", "month");        // 1
 intay("2026-03-01").diff("2026-01-31", "month");        // 1
 intay("2026-12-04").diff("2026-10-19", "month", true);  // 1.5
+intay("2026-12-04").diff("2026-06-04", "quarter");      // 2
 intay("2026-12-04").diff("2024-12-05", "year");         // 1
 intay("2026-06-04").diff("2024-12-04", "year", true);   // 1.5
 ```
@@ -755,6 +768,7 @@ const dd = (count: number) => `${count} ${days[plural.select(count)]}`; // 3 д�
 - 大文字と小文字を区別する。`M` は月、`m` は分
 - `date` と `day` の違いがあるのは `get`・`set` だけ（`date` は日、`day` は曜日）。ほかのメソッドでは、どちらも日を指す
 - `get`・`set` では週を使えない
+- 四半期（`quarter`・`quarters`・`Q`）は、日時の `diff` でだけ使える（[§8](#8-差分)）
 - この表にない名前を渡すと、`TypeError` を投げる
 
 ## 15. 不正な日時
@@ -789,6 +803,7 @@ const dd = (count: number) => `${count} ${days[plural.select(count)]}`; // 3 д�
 | `Unit` | 単位の正式名 |
 | `UnitType` | `get`・`set` に渡せる単位（別名を含む。週はない） |
 | `OpUnitType` | `add`・`startOf` などに渡せる単位（別名を含む） |
+| `QUnitType` | `diff` に渡せる単位（`OpUnitType` に四半期を足したもの） |
 | `Duration` | 期間（クラス） |
 | `DurationParts` | 期間を作るオブジェクト（`{ hours: 1, minutes: 30 }`） |
 

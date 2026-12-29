@@ -35,6 +35,49 @@ describe("現在時刻と null", () => {
   });
 });
 
+describe("unix", () => {
+  test("エポック秒から作る。結果は参照実装と同じ", () => {
+    for (const seconds of [
+      0,
+      1764824829,
+      -1,
+      1.5,
+      1.0056,
+      -0.5,
+      8.64e12,
+      8.64e12 + 1,
+      Number.NaN,
+    ]) {
+      expect(intay.unix(seconds).valueOf(), String(seconds)).toBe(dayjs.unix(seconds).valueOf());
+    }
+    expect(intay.unix(intay("2026-12-04").unix()).format("YYYY-MM-DD")).toBe("2026-12-04");
+  });
+
+  test("ロケールは関数の既定", () => {
+    expect(createIntay({ locale: "ja" }).unix(0).locale()).toBe("ja");
+  });
+});
+
+describe("isIntay", () => {
+  test("どの関数で作ったインスタンスでも true。不正な日時と Proxy も同じ", () => {
+    const ja = createIntay({ locale: "ja" });
+    for (const value of [intay(), intay(null), ja(), intay.utc(), new Proxy(intay(), {})]) {
+      expect(intay.isIntay(value)).toBe(true);
+      expect(ja.isIntay(value)).toBe(true);
+    }
+  });
+
+  test("ほかの値は false", () => {
+    const values = [undefined, null, 0, "2026-12-04", new Date(), {}, dayjs(), intay.duration(1)];
+    for (const value of values) expect(intay.isIntay(value)).toBe(false);
+  });
+
+  test("型を絞り込む", () => {
+    const value: unknown = intay("2026-12-04");
+    expect(intay.isIntay(value) ? value.year() : 0).toBe(2026);
+  });
+});
+
 describe("文字列（オフセットなし）", () => {
   const DATES = [
     "2026",

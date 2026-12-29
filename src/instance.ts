@@ -16,7 +16,7 @@ import { DEFAULT_TEMPLATE, format, INVALID_DATE, offsetMinutesOf, UTC_TEMPLATE }
 import { fromEpochMilliseconds, orInvalid, toValue, toZoned, validMs } from "./input.js";
 import { assertLocale, type Locales } from "./locale/index.js";
 import { relativeTime, type RelativeUnit } from "./relative.js";
-import type { LocaleName, OpUnitType, UnitType } from "./types.js";
+import type { LocaleName, OpUnitType, QUnitType, UnitType } from "./types.js";
 import { MILLISECONDS, normalizeUnit, type NormalizedUnit } from "./units.js";
 import { offsetName, offsetZone, UTC, zoneId } from "./zone.js";
 
@@ -802,7 +802,12 @@ export class Intay<L extends string = never> {
   }
 
   /** 単位の最初の時点を返す。`startOf("day")` はその日の 0 時。 */
-  startOf(unit: OpUnitType): Intay<L> {
+  startOf(unit: OpUnitType): Intay<L>;
+  startOf(unit: OpUnitType, start?: unknown): Intay<L> {
+    // 偽の値を endOf の意味で渡すコードに、黙って違う結果を返さない（BHV-4）
+    if (start !== undefined && !start) {
+      throw new TypeError("intay: startOf の 2 番目の引数は使えません。endOf を使います");
+    }
     const normalized = normalizeUnit(unit);
     if (normalized !== "millisecond") {
       const civil = civilOf(this);
@@ -880,9 +885,11 @@ export class Intay<L extends string = never> {
    * 0 の方向へ切り捨てた整数を返す。`float` が真なら、端数も返す。
    * 不正な日時が絡むと `NaN`。
    */
-  diff(other?: IntayInput, unit?: OpUnitType | null, float?: boolean): number {
+  diff(other?: IntayInput, unit?: QUnitType | null, float?: boolean): number {
+    // 四半期を受けるのは diff だけ。月の差の 3 分の 1 で数える（BHV-8）
+    const isQuarter = unit === "quarter" || unit === "quarters" || unit === "Q";
     // 単位の名前は、不正な日時でも確かめる
-    const normalized = unit == null ? "millisecond" : normalizeUnit(unit);
+    const normalized = unit == null ? "millisecond" : isQuarter ? "month" : normalizeUnit(unit);
     let value: number;
     if (isClockUnit(normalized)) {
       // 時以下は、エポックミリ秒の差を割るだけ。不正な日時が絡むと NaN になる
@@ -901,6 +908,7 @@ export class Intay<L extends string = never> {
       if (self === null || that === null) return Number.NaN;
       // 表せる範囲の端では、月を足した日時が範囲の外に出ることがある
       value = orInvalid(() => diff(self, that, normalized)) ?? Number.NaN;
+      if (isQuarter) value /= 3;
     }
     const result = float ? value : Math.trunc(value);
     // -0 は返さない

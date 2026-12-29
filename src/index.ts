@@ -13,6 +13,7 @@ export type {
   LocaleName,
   LocaleRules,
   OpUnitType,
+  QUnitType,
   RelativeTimeKey,
   RelativeTimeRules,
   RelativeTimeText,

@@ -45,3 +45,6 @@ export type UnitType = Unit | `${Unit}s` | "y" | "M" | "D" | "d" | "h" | "m" | "
 
 /** `add`・`startOf` などに渡せる単位。`UnitType` に週を足したもの。 */
 export type OpUnitType = UnitType | "week" | "weeks" | "w";
+
+/** `diff` に渡せる単位。`OpUnitType` に四半期を足したもの。 */
+export type QUnitType = OpUnitType | "quarter" | "quarters" | "Q";

@@ -60,7 +60,7 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 | 書き換える | プラグイン、ロケールの設定、型の名前空間 | 手順 4・5 |
 | 結果が変わる | `compatibility.md` の「I/F の違い」に当たる呼び出し（読めない形の文字列、表にない単位の名前など） | 場所と違いを利用者に報告し、直し方を確かめてから手順 5 で直す |
 | 公開 I/F が変わる | プラグインの再 export（Intay にプラグインの実体はない）、公開の関数と型に出ている Day.js のインスタンス（受け取る側は、Intay の関数に渡せばそのまま読める。返す側は Intay のインスタンスに変わる）、外から受け取る書式文字列と日時の文字列 | 影響を受ける利用側と違いを利用者に報告し、進め方を確かめる |
-| 移行できない | `weekOfYear`・`quarterOfYear` などの範囲の外のプラグイン、「未実装」の API、`ja`・`en` の文字列の上書き、書式・解析の範囲の外のトークン、解析に渡す書式の配列とロケール名の引数、`diff` に渡す `"quarter"`、`duration()` に渡す ISO 8601 の文字列 | **ここで止める** |
+| 移行できない | `weekOfYear`・`quarterOfYear` などの範囲の外のプラグイン、「未実装」の API、`ja`・`en` の文字列の上書き、書式・解析の範囲の外のトークン、解析に渡す書式の配列とロケール名の引数、`duration()` に渡す ISO 8601 の文字列 | **ここで止める** |
 
 移行できない項目が 1 つでもあれば、書き換えを始めない。場所（ファイルと行）と理由を一覧にして利用者に報告し、進め方を聞く。代わりの実装を勝手に作らない。
 
@@ -103,10 +103,10 @@ export default dayjs;
 |---|---|
 | `Dayjs` | `Intay` |
 | `ConfigType` | `IntayInput` |
-| `UnitType`・`OpUnitType` | 同じ名前 |
+| `UnitType`・`OpUnitType`・`QUnitType` | 同じ名前 |
 | `ManipulateType` | `OpUnitType` |
 | 期間のプラグインの `Duration` | `Duration` |
-| `QUnitType`・`OptionType`・`PluginFunc` | ない。使っていれば、手順 3 の「移行できない」として扱う |
+| `OptionType`・`PluginFunc` | ない。使っていれば、手順 3 の「移行できない」として扱う |
 
 ### 5. 置き換える
 
@@ -117,7 +117,10 @@ export default dayjs;
 | `import "dayjs/locale/ja"` | `import "@piayo/intay/locale/ja"` に変える。`en` は最初から入っているので、import は消す。ほかの言語は、`createIntay()` の `locales` で足す |
 | `dayjs.locale("ja")`（設定・実行中の切り替え）と `dayjs.locale()`（取得） | そのまま |
 | `dayjs.locale(name, object)`（ロケールの登録・上書き） | `ja`・`en` 以外の登録は、`createIntay()` の `locales` に書き換える（`api.md` の §13.2）。`ja`・`en` の上書きは使えない。手順 3 の「移行できない」として扱う |
-| `dayjs.duration(...)` | そのまま |
+| `dayjs.duration(...)`・`dayjs.unix(...)` | そのまま |
+| `dayjs.isDayjs(value)` | `isIntay(value)` に変える |
+| `dayjs(input, { locale })` | `dayjs(input).locale(name)` に変える |
+| `startOf(unit, false)` | `endOf(unit)` に変える |
 
 - `package.json` の依存に `@piayo/intay` を足す
 - `dayjs` を `peerDependencies` に置いているライブラリなら、その扱いを利用者に確かめる。利用者側のプロジェクトにも影響する

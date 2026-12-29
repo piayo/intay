@@ -51,6 +51,10 @@ export interface IntayStatic<L extends string = never> {
   utc(input?: IntayInput, format?: string, strict?: boolean): Intay<L>;
   /** タイムゾーンを指定して日時を作る。 */
   readonly tz: IntayTimezone<L>;
+  /** エポック秒から日時を作る。小数も渡せる。ミリ秒より下は切り捨てる。 */
+  unix(seconds: number): Intay<L>;
+  /** Intay のインスタンスなら true。不正な日時でも true。 */
+  isIntay(value: unknown): value is Intay<L>;
   /** 期間なら true。 */
   isDuration(value: unknown): value is Duration<L>;
 }
@@ -167,6 +171,11 @@ export function createIntay<const L extends string = never>(
             : { ...settings, defaultZone: zoneId(timezone) };
       },
     }),
+    unix: (seconds: number): Intay<L> => {
+      requireTemporal();
+      return create(seconds * 1000, undefined, undefined);
+    },
+    isIntay: (value: unknown): value is Intay<L> => value instanceof Intay,
     duration: (input?: number | DurationParts, unit?: OpUnitType): Duration<L> =>
       createDuration(input, unit, locale, locales),
     isDuration: (value: unknown): value is Duration<L> => value instanceof Duration,
