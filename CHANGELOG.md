@@ -4,7 +4,7 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
-## 未公開
+## 0.5.0（2026-12-29）
 
 - UTC とタイムゾーンを扱えるようにした（[docs/api.md §17](docs/api.md#17-utc-とタイムゾーン)）。プラグインは要らない
   - 関数: `intay.utc()`・`intay.tz()`・`intay.tz.guess()`・`intay.tz.setDefault()`
@@ -16,7 +16,7 @@
 - `diff()` で、四半期（`quarter`・`quarters`・`Q`）を数えられるようにした（[docs/api.md §8](docs/api.md#8-差分)）。型 `QUnitType` を足した
 - `startOf(unit, false)` を `TypeError` にした。これまでは 2 番目の引数を黙って無視し、その単位の最初の時点を返していた（型ではエラー）。最後の時点には `endOf` を使う
 - 日と週の `diff()` を、Node.js で約 3 倍速くした。結果は変わらない
-- バンドルが gzip で約 1.2 kB 増えた
+- バンドルが gzip で約 1.3 kB 増えた
 
 ## 0.4.0（2026-12-29）
 
