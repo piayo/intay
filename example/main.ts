@@ -29,6 +29,8 @@ const intay = createIntay({ locale }) as unknown as Lib;
 
 const sections = CATEGORIES.map((category) => ({
   category,
+  // Day.js は、`locale("ja-JP")` を呼ぶと既定のロケールまで変える。分類ごとに戻す
+  locale: dayjs.locale(locale),
   rows: category.cases.map((item, i): Row => {
     const a = attempt(item.run, dayjs);
     const b = attempt(item.run, intay);

@@ -4,6 +4,16 @@
 
 版の番号は Semantic Versioning に従う。0.x の間は、マイナーの版（0.1 → 0.2）で I/F を変えることがある。
 
+## 未公開
+
+- UTC とタイムゾーンを扱えるようにした（[docs/api.md §17](docs/api.md#17-utc-とタイムゾーン)）。プラグインは要らない
+  - 関数: `intay.utc()`・`intay.tz()`・`intay.tz.guess()`・`intay.tz.setDefault()`
+  - インスタンス: `utc()`・`local()`・`isUTC()`・`utcOffset()`・`tz()`・`offsetName()`
+  - 型 `IntayTimezone` を足した
+  - Day.js と違うところは [docs/compatibility.md](docs/compatibility.md) にある。主な違いは、夏時間をまたぐ計算でオフセットも変わること
+- 日と週の `diff()` を、Node.js で約 3 倍速くした。結果は変わらない
+- バンドルが gzip で約 0.9 kB 増えた
+
 ## 0.4.0（2026-12-29）
 
 - **I/F の変更**: `ja` を本体から分けた。`ja` を使うには、`import "@piayo/intay/locale/ja"` を足す（[docs/api.md §13](docs/api.md#13-ロケール)）

@@ -157,6 +157,17 @@ describe("日時のインスタンスを Proxy に包む・写す", () => {
     toNow: [(d) => d.toNow()],
     clone: [(d) => d.clone()],
     locale: [(d) => d.locale(), (d) => d.locale("en"), (d) => d.locale("en").format("MMMM dddd")],
+    utc: [(d) => d.utc(), (d) => d.utc(true), (d) => d.utc().format()],
+    local: [(d) => d.local(), (d) => d.utc().local()],
+    isUTC: [(d) => d.isUTC(), (d) => d.utc().isUTC()],
+    utcOffset: [(d) => d.utcOffset(), (d) => d.utcOffset(5.5), (d) => d.utcOffset("-08:00", true)],
+    tz: [
+      (d) => d.tz(),
+      (d) => d.tz("America/New_York"),
+      (d) => d.tz("America/New_York", true),
+      (d) => d.tz("Nope/Nope"),
+    ],
+    offsetName: [(d) => d.offsetName(), (d) => d.tz("America/New_York").offsetName("long")],
   };
 
   // 夏時間の境（ニューヨークの重複する時刻の 1 回目と 2 回目、存在しない時刻の前後）と、表せる範囲の端を含む
@@ -186,9 +197,13 @@ describe("日時のインスタンスを Proxy に包む・写す", () => {
   for (const [label, wrap] of WRAPPERS) {
     test(`${label}: どのメソッドも、包む前と同じ結果`, () => {
       let count = 0;
-      for (const base of BASES) {
-        const plain = ja(base);
-        const other = ja(OTHER);
+      // タイムゾーンを指定したものも、包んでも指定が残る
+      const zoned = BASES.flatMap((base) => [
+        [base, ja(base), ja(OTHER)] as const,
+        [base, ja(base).tz("America/New_York"), ja(OTHER)] as const,
+        [base, ja(base), ja(OTHER).utc()] as const,
+      ]);
+      for (const [base, plain, other] of zoned) {
         for (const [name, calls] of Object.entries(CALLS)) {
           for (const [index, call] of calls.entries()) {
             const expected = outcome(() => call(plain, other));

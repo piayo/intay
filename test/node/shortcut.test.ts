@@ -197,7 +197,6 @@ describe("インスタンスのタイムゾーンは 1 つに決まり、途中�
   ];
 
   test("どの読み方で決まっても、ほかの読み方も同じタイムゾーンで読む", () => {
-    const offset = (zone: string) => zonedIn(MS, zone).offsetNanoseconds / 1e6;
     for (const [name, read] of READS) {
       switchTo(TOKYO);
       const d = intay(MS);
@@ -211,8 +210,8 @@ describe("インスタンスのタイムゾーンは 1 つに決まり、途中�
       expect(d.daysInMonth(), name).toBe(zonedIn(MS, TOKYO).daysInMonth);
       expect(d.startOf("year").format(), name).toBe("2026-01-01T00:00:00+09:00");
       expect(d.endOf("month").format("YYYY-MM-DD HH:mm Z"), name).toBe("2026-12-31 23:59 +09:00");
-      // 同じ時点でも、時計の時刻はタイムゾーンの差だけずれる
-      expect(d.diff(other, "day", true), name).toBe((offset(TOKYO) - offset(NEW_YORK)) / DAY);
+      // 相手は、自分のタイムゾーンに直してから数える（BHV-15）
+      expect(d.diff(other, "day", true), name).toBe(0);
       expect(other.format(), name).toBe(textIn(MS, NEW_YORK));
     }
   });

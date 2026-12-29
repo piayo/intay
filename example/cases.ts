@@ -32,6 +32,11 @@ export const BASE = "2026-12-04 15:07:09.123";
 /** 午前の日時（`A` `a` `h` の確認用）。 */
 export const MORNING = "2026-12-04 00:05:06.007";
 
+/** オフセットまで出す書式。 */
+const FULL = "YYYY-MM-DDTHH:mm:ss.SSSZ";
+const NEW_YORK = "America/New_York";
+const TOKYO = "Asia/Tokyo";
+
 export const CATEGORIES: readonly Category[] = [
   {
     id: "create",
@@ -782,6 +787,165 @@ export const CATEGORIES: readonly Category[] = [
       c((d) => d("2026-03-09").diff(d("2026-03-08"), "hour"), "23 時間の日"),
       c((d) => d("2026-11-02").diff(d("2026-11-01"), "hour"), "25 時間の日"),
       c((d) => d("2026-03-09").diff(d("2026-03-08"), "day")),
+    ],
+  },
+  {
+    id: "utc",
+    title: "UTC とオフセット（utc）",
+    cases: [
+      c((d) => d.utc("2026-12-04").format()),
+      c((d) => d.utc("2026-12-04 10:20").format(FULL)),
+      c((d) => d.utc("2026-12-04T10:20:30+09:00").format()),
+      c((d) => d.utc(0).format()),
+      c((d) => Math.abs(d.utc().valueOf() - Date.now()) < 1000, "引数なしは現在時刻"),
+      c((d) => d.utc(null).isValid()),
+      c((d) => d.utc("2026/12/04", "YYYY/MM/DD").format()),
+      c((d) => d.utc("2026/12/4", "YYYY/MM/DD", true).isValid()),
+      c((d) => d.utc(d("2026-12-04")).format(), "インスタンスは、その時点"),
+      c((d) => d(d.utc("2026-12-04")).format(), "UTC のまま写す"),
+      c((d) => d("2026-12-04").utc().format()),
+      c((d) => d("2026-12-04").utc(true).format(), "時計の時刻を保つ"),
+      c((d) => d.utc("2026-12-04").local().format()),
+      c((d) => d.utc("2026-12-04").isUTC()),
+      c((d) => d("2026-12-04").isUTC()),
+      c((d) => d("2026-12-04").utcOffset() + 0, "Day.js は、UTC の環境で -0 を返す"),
+      c((d) => d.utc("2026-12-04").utcOffset()),
+      c((d) => d(null).utcOffset()),
+      c((d) => d.utc("2026-12-04").utcOffset(9).format(FULL), "-16〜16 は時間"),
+      c((d) => d.utc("2026-12-04").utcOffset(540).utcOffset()),
+      c((d) => d.utc("2026-12-04").utcOffset(-90).format(FULL)),
+      c((d) => d.utc("2026-12-04").utcOffset("+05:30").format(FULL)),
+      c((d) => d.utc("2026-12-04").utcOffset("-0800").format(FULL)),
+      differs(
+        (d) => d.utc("2026-12-04").utcOffset("+09").format(FULL),
+        "時だけのオフセットも読む（Day.js は不正な日時）",
+      ),
+      c((d) => d.utc("2026-12-04").utcOffset(9, true).format(FULL), "時計の時刻を保つ"),
+      c((d) => d("2026-12-04").utcOffset(0).isUTC()),
+      differs(
+        (d) => d.utc("2026-12-04").utcOffset("+00:15").format(FULL),
+        "文字列のオフセットは、書いてあるとおりに読む（Day.js は 15 時間）",
+      ),
+      differs(
+        (d) => d.utc("2026-12-04").utcOffset("x").format(FULL),
+        "使えないオフセットは RangeError（Day.js は何もしない）",
+      ),
+      c((d) => d("2026-12-04").utcOffset(8).valueOf()),
+      c((d) => d.utc("2026-12-04").utcOffset(8).add(1, "day").format(FULL)),
+      c((d) => d.utc("2026-12-04 20:00").utcOffset(8).startOf("day").format(FULL)),
+      c((d) => d.utc("2026-12-04 20:00").utcOffset(8).endOf("month").format(FULL)),
+      c((d) => d.utc("2026-12-04 20:00").utcOffset(8).date()),
+      c((d) => d.utc("2026-12-04").utcOffset(8).local().format(FULL)),
+      c((d) => d.utc("2026-03-08 02:30").add(1, "month").format(), "夏時間の影響を受けない"),
+      c((d) => d.utc("2026-01-31 10:00").add(1, "month").endOf("month").format()),
+      c((d) => d.utc("2026-12-04").set("hour", 30).format()),
+      c((d) => d.utc("2026-12-04").format("YYYY-MM-DD Z ZZ dddd")),
+      c((d) => d.utc("2026-12-04").toISOString()),
+      c((d) => d.utc("2026-12-04").diff(d.utc("2026-01-31"), "month", true)),
+      c((d) => d.utc("2026-12-04").diff("2026-12-01", "hour") - d().utcOffset() / 60),
+      c((d) => d.utc("2026-12-04 03:00").isSame(d.utc("2026-12-04 23:00"), "day")),
+      c((d) => d.utc("2026-12-04").from(d.utc("2026-12-01"))),
+      c((d) => d.utc("2026-12-04").locale("en").format("dddd")),
+    ],
+  },
+  {
+    id: "timezone",
+    title: "タイムゾーン（timezone）",
+    cases: [
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).format()),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).valueOf()),
+      c((d) => d.tz("2026-07-04 10:00", NEW_YORK).format()),
+      differs(
+        (d) => d.tz("2026-12-04T10:00:00Z", NEW_YORK).format(),
+        "オフセット付きの文字列は、その時点にする（Day.js はオフセットを見ない）",
+      ),
+      differs(
+        (d) => d.tz("2026-12-04T10:00:00+09:00", NEW_YORK).format(),
+        "オフセット付きの文字列は、その時点にする（Day.js はオフセットを見ない）",
+      ),
+      c((d) => d.tz(0, NEW_YORK).format()),
+      c((d) => d.tz(new Date(0), NEW_YORK).format()),
+      c((d) => d.tz("12/04/2026 10:00", "MM/DD/YYYY HH:mm", NEW_YORK).format()),
+      c((d) => d.tz("abc", NEW_YORK).isValid()),
+      c((d) => d.tz(null, NEW_YORK).isValid()),
+      c((d) => d(null).tz(NEW_YORK).isValid()),
+      c((d) => d.tz("2026-12-04", "Nope/Nope").isValid(), "使えない名前"),
+      c((d) => d.utc("2026-12-04").tz(TOKYO).format()),
+      c((d) => d.utc("2026-12-04").tz(NEW_YORK).format()),
+      c((d) => d.utc("2026-12-04").tz(NEW_YORK, true).format(), "時計の時刻を保つ"),
+      c((d) => d.utc("2026-12-04 10:00").tz(TOKYO).tz(NEW_YORK).format()),
+      c((d) => d.utc("2026-12-04").tz("UTC").format()),
+      c((d) => d.utc("2026-12-04").tz("UTC").isUTC()),
+      differs(
+        (d) => d.utc("2026-12-04").tz("Europe/London").isUTC(),
+        "UTC と同じオフセットでも、UTC とは別に扱う",
+      ),
+      differs(
+        (d) => d.utc("2026-12-04").tz("Europe/London").format(),
+        "UTC と同じオフセットでも、UTC とは別に扱う",
+      ),
+      c((d) => d.utc("2026-12-04").tz("Europe/London").format(FULL)),
+      c((d) => d.utc("2026-12-04").tz("Asia/Kathmandu").utcOffset()),
+      c((d) => d.tz("2026-12-04 23:00", NEW_YORK).hour()),
+      c((d) => d.tz("2026-12-04 23:00", NEW_YORK).date()),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).startOf("month").format()),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).endOf("week").format(FULL)),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).add(1, "day").format()),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).utc().format()),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).local().format()),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).toISOString()),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).toString()),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).toDate().getTime()),
+      c((d) => d(d.tz("2026-12-04 10:00", NEW_YORK)).format(), "タイムゾーンのまま写す"),
+      c((d) => d.tz("2026-12-04 10:00", NEW_YORK).clone().format()),
+      c((d) => d.tz("2026-03-08 02:30", NEW_YORK).format(), "存在しない時刻"),
+      c((d) => d.tz("2026-11-01 00:30", NEW_YORK).add(1, "hour").format(), "重複する時刻"),
+      differs(
+        (d) => d.tz("2026-11-01 00:30", NEW_YORK).add(2, "hour").format(),
+        "夏時間の境をまたぐと、オフセットも変わる（Day.js は元のオフセットのまま）",
+      ),
+      differs(
+        (d) => d.tz("2026-03-07 12:00", NEW_YORK).add(1, "day").format(),
+        "夏時間の境をまたぐと、オフセットも変わる（Day.js は元のオフセットのまま）",
+      ),
+      differs(
+        (d) => d.tz("2026-03-07 12:00", NEW_YORK).add(24, "hour").format(),
+        "夏時間の境をまたぐと、オフセットも変わる（Day.js は元のオフセットのまま）",
+      ),
+      differs(
+        (d) => d.tz("2026-01-31 12:00", NEW_YORK).add(6, "month").format(),
+        "夏時間の境をまたぐと、オフセットも変わる（Day.js は元のオフセットのまま）",
+      ),
+      differs(
+        (d) => d.tz("2026-03-07 12:00", NEW_YORK).set("date", 9).format(),
+        "夏時間の境をまたぐと、オフセットも変わる（Day.js は元のオフセットのまま）",
+      ),
+      c((d) => d.tz("2026-03-08 12:00", NEW_YORK).startOf("day").format()),
+      c((d) => d.tz("2026-03-07 12:00", NEW_YORK).endOf("month").format(FULL)),
+      c((d) => d.tz("2026-06-15 10:00", NEW_YORK).startOf("year").format()),
+      c((d) => d.tz("2026-03-09", NEW_YORK).diff(d.tz("2026-03-08", NEW_YORK), "day", true)),
+      c((d) => d.tz("2026-03-09", NEW_YORK).diff(d.tz("2026-03-08", NEW_YORK), "hour")),
+      c((d) => d.tz("2026-12-04 12:00", TOKYO).diff(d.tz("2026-12-04 12:00", NEW_YORK), "hour")),
+      differs(
+        (d) =>
+          d.tz("2026-12-04 12:00", TOKYO).diff(d.tz("2026-12-04 12:00", NEW_YORK), "day", true),
+        "相手を自分のタイムゾーンに直してから数える（Day.js は時計の時刻どうしの差）",
+      ),
+      c((d) => d.tz("2026-12-04 12:00", TOKYO).isSame(d.utc("2026-12-03 16:00"), "day")),
+      c((d) => d.tz("2026-12-04 12:00", TOKYO).isSame(d.utc("2026-12-03 14:00"), "day")),
+      c((d) => d.utc("2026-12-03 16:00").isSame(d.tz("2026-12-04 12:00", TOKYO), "day")),
+      c((d) => d.tz("2026-12-04 12:00", TOKYO).from(d.utc("2026-12-01"))),
+      c((d) => d.tz("2026-12-04", NEW_YORK).offsetName()),
+      c((d) => d.tz("2026-12-04", NEW_YORK).offsetName("long")),
+      c((d) => d.tz("2026-07-04", NEW_YORK).offsetName()),
+      c((d) => d("2026-12-04").offsetName()),
+      c((d) => d.tz.guess()),
+      c((d) => {
+        d.tz.setDefault(NEW_YORK);
+        const texts = [d.tz("2026-12-04"), d.utc("2026-12-04").tz(), d("2026-12-04")];
+        d.tz.setDefault();
+        return texts.map((text) => text.format(FULL)).join(" ");
+      }, "既定のタイムゾーン"),
     ],
   },
   {

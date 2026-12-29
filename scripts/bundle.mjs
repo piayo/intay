@@ -17,6 +17,8 @@ const DAYJS_PLUGINS = [
   "isSameOrBefore",
   "relativeTime",
   "duration",
+  "utc",
+  "timezone",
 ];
 
 /** Intay と同じ機能にした Day.js を、`dayjs` という名前で用意するコード。 */

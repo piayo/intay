@@ -3,7 +3,7 @@
 // 使い方: node scripts/bench.mjs [node] [chromium] [firefox]（省くと node だけ）
 //
 // - 事例と測り方は scripts/bench-cases.mjs。Intay・Day.js と一緒に 1 つのファイルにまとめ、どの環境でも同じコードを動かす
-// - Day.js は、Intay と同じ機能にしたもの（ja と、プラグイン 6 つ）
+// - Day.js は、Intay と同じ機能にしたもの（ja と、プラグイン 8 つ）
 // - タイムゾーンは Asia/Tokyo
 process.env.TZ = "Asia/Tokyo";
 

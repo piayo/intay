@@ -16,6 +16,9 @@ export const INVALID_DATE = "Invalid Date";
 /** テンプレートを省いたときの書式。 */
 export const DEFAULT_TEMPLATE = "YYYY-MM-DDTHH:mm:ssZ";
 
+/** UTC の日時で、テンプレートを省いたときの書式。 */
+export const UTC_TEMPLATE = "YYYY-MM-DDTHH:mm:ss[Z]";
+
 const pad = (value: number, length = 2): string => String(value).padStart(length, "0");
 
 /** オフセット（分）を `+09:00` の形にする。 */

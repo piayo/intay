@@ -10,6 +10,8 @@ import isBetween from "dayjs/plugin/isBetween.js";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter.js";
 import isSameOrBefore from "dayjs/plugin/isSameOrBefore.js";
 import relativeTime from "dayjs/plugin/relativeTime.js";
+import timezone from "dayjs/plugin/timezone.js";
+import utc from "dayjs/plugin/utc.js";
 
 dayjs.extend(customParseFormat);
 dayjs.extend(isSameOrAfter);
@@ -17,6 +19,8 @@ dayjs.extend(isSameOrBefore);
 dayjs.extend(isBetween);
 dayjs.extend(relativeTime);
 dayjs.extend(duration);
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 export { dayjs };
 export type Lib = typeof dayjs;
