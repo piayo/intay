@@ -40,7 +40,7 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 - import している場所（Day.js を包んだ自前のモジュールがあるかどうかも）
 - 外に公開しているもの（ライブラリの場合）: Day.js やプラグインの再 export、Day.js のインスタンスを受け渡す公開の関数と型、`peerDependencies`、文書に書いた「Day.js の書式」「Day.js が読める文字列」
 - 当てているプラグイン
-- ロケールの設定と、渡しているロケールの名前（最初から使えるのは `"ja"`・`"en"` だけ。`"ja-JP"` は使えない）。`dayjs.locale(name, object)` のように、ロケールを登録・上書きしていないかも見る
+- ロケールの設定と、渡しているロケールの名前（用意してあるのは `"en"` と、読み込んで使う `"ja"` だけ。`"ja-JP"` は使えない）。`dayjs.locale(name, object)` のように、ロケールを登録・上書きしていないかも見る
 - 使っている型
 - 書式文字列と、書式を指定した解析の書式（解析では、書式の配列や、3 番目の引数のロケール名を渡していないかも見る）
 - 使っているメソッドと単位（単位は、大文字や、`add`・`diff` に渡す `"D"`・`"date"` のような書き方がないかも見る）
@@ -69,6 +69,7 @@ git grep -n -E "\.(format|from|to|fromNow|toNow|diff|add|subtract|startOf|endOf|
 
 ```ts
 import dayjs from "@piayo/intay"; // import { intay } from "@piayo/intay" とも書ける
+import "@piayo/intay/locale/ja"; // ja を使うときだけ。アプリで 1 か所に書く
 ```
 
 次のどちらかに当たるときだけ、Intay の関数を作るモジュールを 1 つ置く。
@@ -80,6 +81,7 @@ import dayjs from "@piayo/intay"; // import { intay } from "@piayo/intay" とも
 
 ```ts
 import { createIntay } from "@piayo/intay";
+import "@piayo/intay/locale/ja";
 import type * as intay from "@piayo/intay";
 
 // 既定のロケールを決める。作ったあとに dayjs.locale(name) で変えることもできる
@@ -111,7 +113,7 @@ export default dayjs;
 |---|---|
 | `import dayjs from "dayjs"` | 手順 4 で決めた先から import する（`"@piayo/intay"` か、作ったモジュール） |
 | `import x from "dayjs/plugin/..."` と `dayjs.extend(x)` | 消す。`customParseFormat`・`isBetween`・`isSameOrAfter`・`isSameOrBefore`・`relativeTime`・`duration` は本体に入っている |
-| `import "dayjs/locale/ja"` | 消す。`ja` と `en` は最初から入っている。ほかの言語は、`createIntay()` の `locales` で足す |
+| `import "dayjs/locale/ja"` | `import "@piayo/intay/locale/ja"` に変える。`en` は最初から入っているので、import は消す。ほかの言語は、`createIntay()` の `locales` で足す |
 | `dayjs.locale("ja")`（設定・実行中の切り替え）と `dayjs.locale()`（取得） | そのまま |
 | `dayjs.locale(name, object)`（ロケールの登録・上書き） | `ja`・`en` 以外の登録は、`createIntay()` の `locales` に書き換える（`api.md` の §13.2）。`ja`・`en` の上書きは使えない。手順 3 の「移行できない」として扱う |
 | `dayjs.duration(...)` | そのまま |

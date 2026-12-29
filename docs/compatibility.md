@@ -9,10 +9,10 @@ Intay は Day.js と同じ I/F を持ち、互換の範囲では同じ入力に�
 
 | 項目 | Day.js | Intay |
 |---|---|---|
-| ロケールの読み込み | ロケールのファイルを import してから、`locale(name)` で設定する | import は要らない。`ja` と `en` は最初から入っている。`locale(name)` は同じように使える（[api.md §13](api.md#13-ロケール)） |
+| ロケールの読み込み | ロケールのファイルを import してから、`locale(name)` で設定する | 同じ。ファイルは `@piayo/intay/locale/ja`。用意してあるのは `ja` だけで、既定の `en` は最初から入っている（[api.md §13](api.md#13-ロケール)） |
 | 関数の `locale(name, object)`（ロケールの登録・上書き） | 受ける | 受けない。2 番目の引数を渡すと `TypeError`。`createIntay()` の `locales` で足す（[api.md §13.2](api.md#132-ロケールを足す)）。`ja` と `en` の上書きはできない |
 | 設定を分けた関数 | ない。設定は 1 つ | `createIntay({ locale })` で、既定のロケールを別に持つ関数を作れる（[api.md §13.1](api.md#131-createintayoptions)）。Intay 独自 |
-| ロケールの名前 | 読み込んでいない名前は、黙って今のロケールのままにする。大文字や地域付きの名前（`"JA"`・`"ja-JP"`）は `ja` として受ける | `"ja"` と `"en"`、足したロケールの名前だけを受ける。ほかは `TypeError` |
+| ロケールの名前 | 読み込んでいない名前は、黙って今のロケールのままにする。大文字や地域付きの名前（`"JA"`・`"ja-JP"`）は `ja` として受ける | `"en"`、読み込んだ `"ja"`、足したロケールの名前だけを受ける。ほかは `TypeError` |
 | プラグイン | `extend()` で当てる | `extend()` はない。次の機能は最初から入っている: `customParseFormat`・`isBetween`・`isSameOrAfter`・`isSameOrBefore`・`relativeTime`・`duration` |
 | 型の名前空間 | 関数に型の名前空間がある | `intay` は名前空間 `Intay`・`OpUnitType` を持つ。`createIntay()` で作った関数に名前空間を付けたいときは、自分で重ねる（[api.md §16](api.md#16-型)） |
 | 読める文字列 | 自前で読めない形は `Date` に任せる。結果は実行環境による | 決まった形だけを読む（[api.md §3.1](api.md#31-文字列の読み方)）。ほかは不正な日時。`"Dec 4 2026"` や、先頭に空白がある文字列は読まない |
